@@ -167,6 +167,9 @@ public enum IncludeCollector {
             }
         }
 
+        // http_parser keeps its public header at the component root.
+        add(FileOps.join(componentsRoot, "http_parser"))
+
         // BT/NimBLE/Bluedroid public API dirs are not under a plain include/.
         let btRoot = FileOps.join(componentsRoot, "bt")
         let btSubdirectories = [

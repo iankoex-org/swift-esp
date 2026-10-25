@@ -195,6 +195,7 @@ public enum Templates {
                     .product(name: "ESPLEDC", package: "swift-esp"),
                     .product(name: "ESPADC", package: "swift-esp"),
                     .product(name: "ESPWiFi", package: "swift-esp"),
+                    .product(name: "ESPHTTP", package: "swift-esp"),
                     .product(name: "ESPBluetooth", package: "swift-esp"),
                     .product(name: "ESPCxx", package: "swift-esp"),
                     .product(name: "ESPCore", package: "swift-esp"),
@@ -217,6 +218,7 @@ public enum Templates {
         import ESPLEDC
         import ESPADC
         import ESPWiFi
+        import ESPHTTP
         import ESPBluetooth
         import ESPCxx
         import ESPCore
@@ -241,6 +243,7 @@ public enum Templates {
             let _ = ledc_timer_config_t()
             let _ = adc_oneshot_unit_init_cfg_t()
             let _ = shim_wifi_init_config_default()
+            let _ = shim_httpd_default_config()
             let _ = shim_bt_controller_init_config_default()
             let _ = cxx_add(1, 2)
             let _ = shim_snprintf_int(nil, 0, "", 0)  // raw C shim via ESPIDF
