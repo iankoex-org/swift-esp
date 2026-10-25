@@ -196,6 +196,7 @@ public enum Templates {
                     .product(name: "ESPADC", package: "swift-esp"),
                     .product(name: "ESPWiFi", package: "swift-esp"),
                     .product(name: "ESPHTTP", package: "swift-esp"),
+                    .product(name: "ESP802154", package: "swift-esp"),
                     .product(name: "ESPBluetooth", package: "swift-esp"),
                     .product(name: "ESPCxx", package: "swift-esp"),
                     .product(name: "ESPCore", package: "swift-esp"),
@@ -219,6 +220,7 @@ public enum Templates {
         import ESPADC
         import ESPWiFi
         import ESPHTTP
+        import ESP802154
         import ESPBluetooth
         import ESPCxx
         import ESPCore
@@ -245,6 +247,8 @@ public enum Templates {
             let _ = shim_wifi_init_config_default()
             let _ = shim_httpd_default_config()
             let _ = shim_bt_controller_init_config_default()
+            let _: esp_ieee802154_state_t = ESP_IEEE802154_RADIO_IDLE
+            let _ = shim_usb_serial_jtag_driver_config_default()
             let _ = cxx_add(1, 2)
             let _ = shim_snprintf_int(nil, 0, "", 0)  // raw C shim via ESPIDF
             let _ = ESP.ticks(fromMilliseconds: 10)

@@ -40,5 +40,13 @@
 #include "driver/rmt_tx.h"
 #include "driver/rmt_encoder.h"
 #include "esp_adc/adc_oneshot.h"
+#include "driver/usb_serial_jtag.h"
+
+// USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT() is a function-like macro.
+static inline usb_serial_jtag_driver_config_t
+shim_usb_serial_jtag_driver_config_default(void) {
+    usb_serial_jtag_driver_config_t config = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+    return config;
+}
 
 #endif /* CESPIDF_H */

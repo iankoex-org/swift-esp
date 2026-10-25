@@ -27,6 +27,7 @@ let package = Package(
         .library(name: "ESPADC", targets: ["ESPADC"]),
         .library(name: "ESPWiFi", targets: ["ESPWiFi"]),
         .library(name: "ESPHTTP", targets: ["ESPHTTP"]),
+        .library(name: "ESP802154", targets: ["ESP802154"]),
         .library(name: "ESPBluetooth", targets: ["ESPBluetooth"]),
         .library(name: "ESPCxx", targets: ["ESPCxx"]),
         .library(name: "ESPCore", targets: ["ESPCore"]),
@@ -46,6 +47,7 @@ let package = Package(
         .target(name: "ESPADC", dependencies: ["CESPADC"], path: "Sources/ESPADC"),
         .target(name: "ESPWiFi", dependencies: ["CESPWiFi"], path: "Sources/ESPWiFi"),
         .target(name: "ESPHTTP", dependencies: ["CESPHTTP"], path: "Sources/ESPHTTP"),
+        .target(name: "ESP802154", dependencies: ["CESP802154"], path: "Sources/ESP802154"),
         .target(name: "ESPBluetooth", dependencies: ["CESPBluetooth"], path: "Sources/ESPBluetooth"),
         .target(name: "ESPCxx", dependencies: ["CESPCxx"], path: "Sources/ESPCxx"),
 
@@ -62,6 +64,7 @@ let package = Package(
         .target(name: "CESPADC", path: "Sources/CESPADC"),
         .target(name: "CESPWiFi", path: "Sources/CESPWiFi"),
         .target(name: "CESPHTTP", path: "Sources/CESPHTTP"),
+        .target(name: "CESP802154", path: "Sources/CESP802154"),
         .target(name: "CESPBluetooth", path: "Sources/CESPBluetooth"),
         .target(name: "CESPCxx", path: "Sources/CESPCxx"),
 
