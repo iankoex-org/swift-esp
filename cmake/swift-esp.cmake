@@ -97,9 +97,16 @@ function(swift_esp_configure target)
     set(sdk_id "$ENV{SWIFT_ESP_SDK_ID}")
   endif()
 
+  # SwiftPM installs SDK bundles under $XDG_CONFIG_HOME/swiftpm/swift-sdks
+  # when XDG_CONFIG_HOME is set, otherwise under ~/.swiftpm/swift-sdks (and
+  # ~/Library/org.swift.swiftpm/swift-sdks on macOS).
   set(sdk_roots
     "$ENV{HOME}/Library/org.swift.swiftpm/swift-sdks"
-    "$ENV{HOME}/.swiftpm/swift-sdks")
+    "$ENV{HOME}/.swiftpm/swift-sdks"
+    "$ENV{HOME}/.config/swiftpm/swift-sdks")
+  if(DEFINED ENV{XDG_CONFIG_HOME} AND NOT "$ENV{XDG_CONFIG_HOME}" STREQUAL "")
+    list(APPEND sdk_roots "$ENV{XDG_CONFIG_HOME}/swiftpm/swift-sdks")
+  endif()
   set(sdk_bundle_dir "")
   if(NOT sdk_id)
     set(_sdk_candidates "")

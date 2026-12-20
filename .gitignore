@@ -13,3 +13,4 @@ __cmake_systeminformation/
 # Generated when tooling resolves the template package
 templates/espidf-project/main/Package.resolved
 .swift-version
+docs/

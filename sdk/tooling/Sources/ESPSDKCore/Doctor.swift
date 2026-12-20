@@ -111,10 +111,18 @@ public enum Doctor {
         fail: (String) -> Void
     ) {
         let home = FileOps.homeDirectory()
-        let roots = [
+        var roots = [
             FileOps.join(home, "Library/org.swift.swiftpm/swift-sdks/\(sdk).artifactbundle"),
             FileOps.join(home, ".swiftpm/swift-sdks/\(sdk).artifactbundle"),
+            FileOps.join(home, ".config/swiftpm/swift-sdks/\(sdk).artifactbundle"),
         ]
+        if let xdgConfig = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"],
+            !xdgConfig.isEmpty
+        {
+            roots.append(
+                FileOps.join(xdgConfig, "swiftpm/swift-sdks/\(sdk).artifactbundle")
+            )
+        }
         guard let root = roots.first(where: FileOps.exists),
             let files = try? FileOps.regularFiles(in: root),
             let metadataPath = files.first(where: { $0.hasSuffix("swift-esp-bundle.json") }),

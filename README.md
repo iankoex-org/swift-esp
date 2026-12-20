@@ -159,7 +159,7 @@ and `Sources/ESPBluetooth/`
 so raw C names do not leak into example code. `ESPWiFi` owns the shared Wi-Fi
 driver/netif/event-loop/NVS stack through a reference-counted lease;
 `ESPBluetooth` owns the shared Bluetooth controller/Bluedroid host/NVS stack
-through a reference-counted lease. See `docs/sdk-api-guidelines.md`.
+through a reference-counted lease.
 
 ## CI and releases
 
