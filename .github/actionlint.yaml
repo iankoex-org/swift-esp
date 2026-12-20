@@ -1,6 +1,6 @@
 self-hosted-runner:
   labels:
-    - blacksmith-2vcpu-ubuntu-2404
+    - blacksmith-2vcpu-bmi-swift-esp-idf
     - blacksmith-4vcpu-ubuntu-2404
-    - blacksmith-8vcpu-ubuntu-2404
+    - blacksmith-8vcpu-bmi-swift-esp-idf
     - blacksmith-6vcpu-macos-27
