@@ -59,7 +59,7 @@ Prerequisites:
 
 ```sh
 sdk/swift-esp bundle --target esp32c6
-swift sdk install sdk/build/swift-6.4.4_esp32c6-idf6.1.1-0.1.2.tar.gz
+swift sdk install sdk/build/swift-6.4.4_esp32c6-idf6.1.1-0.1.3.tar.gz
 swift sdk list
 ```
 
@@ -82,7 +82,7 @@ the host toolchain at build time.
 Build the package against an installed bundle:
 
 ```sh
-swift build -c release --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.2 --build-system native
+swift build -c release --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.3 --build-system native
 ```
 
 Run the host tooling tests and the header/module probe:
@@ -167,7 +167,7 @@ through a reference-counted lease. See `docs/sdk-api-guidelines.md`.
 Blacksmith Ubuntu runners, verifies portability, builds the package, the header
 probe and all examples with size budgets, and uploads the tarballs. The
 Ubuntu-built `esp32c6` bundle is also installed and tested on a Blacksmith
-macOS 27 runner. Pushing a version tag (for example `0.1.2`) publishes the
+macOS 27 runner. Pushing a version tag (for example `0.1.3`) publishes the
 Ubuntu-built bundles as GitHub release assets. Tags are plain SwiftPM versions
 (no `v` or `sdk-v` prefix), so one tag names both the package release and its
 SDK bundles.
@@ -175,8 +175,8 @@ SDK bundles.
 Install a published bundle locally:
 
 ```sh
-curl -LO https://github.com/iankoex-org/swift-esp/releases/download/0.1.2/swift-6.4.4_esp32c6-idf6.1.1-0.1.2.tar.gz
-swift sdk install ./swift-6.4.4_esp32c6-idf6.1.1-0.1.2.tar.gz
+curl -LO https://github.com/iankoex-org/swift-esp/releases/download/0.1.3/swift-6.4.4_esp32c6-idf6.1.1-0.1.3.tar.gz
+swift sdk install ./swift-6.4.4_esp32c6-idf6.1.1-0.1.3.tar.gz
 ```
 
 Remote installs require `--checksum`.

@@ -1,5 +1,5 @@
 {
   "swiftPM": {
-    "swiftSDK": "swift-6.4.4_esp32c6-idf6.1.1-0.1.2"
+    "swiftSDK": "swift-6.4.4_esp32c6-idf6.1.1-0.1.3"
   }
 }
