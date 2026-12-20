@@ -3,21 +3,10 @@
 Cycles the on-board WS2812 RGB LED on GPIO 8 through red, green, blue and off
 every 500 ms, logging each step.
 
-The WS2812 needs a timed 24-bit GRB pulse train, so the demo drives it with the
-RMT peripheral through `ESPRMT`. For a plain GPIO LED, replace `RgbLed` with:
-
-```swift
-import ESPGPIO
-import ESPShims
-
-gpio_set_direction(gpio_num_t(8), GPIO_MODE_OUTPUT)
-while true {
-    gpio_set_level(gpio_num_t(8), 1)
-    ESP.delay(milliseconds: 500)
-    gpio_set_level(gpio_num_t(8), 0)
-    ESP.delay(milliseconds: 500)
-}
-```
+The WS2812 needs a timed 24-bit GRB pulse train, so the demo uses the
+high-level `ESPPeripherals` API (`AddressableLED` and `RGBColor`), which owns
+the RMT channel, encoder and WS2812 timings internally. For a plain GPIO LED,
+use the raw `ESPGPIO` module or the `ESPIDF` escape hatch.
 
 ## Prerequisites
 
@@ -27,7 +16,7 @@ See [`USAGE.md`](../../USAGE.md) for host setup and the prebuilt SDK install.
 
 ```sh
 cd examples/blink
-eim shell v6.1
+eim shell v6.1.1
 idf.py set-target esp32c6
 idf.py build flash monitor
 ```
@@ -44,7 +33,7 @@ I (...) blue
 I (...) off
 ```
 
-`idf.py` runs `swift build --swift-sdk swift-6.4.1_esp32c6-idf6.1-0.1.0`, strips the
+`idf.py` runs `swift build --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.2`, strips the
 `.swift_modhash` section, and links `libBlink.a` into the ESP-IDF app.
 
 The CMake integration derives the same SDK ID from the selected Swift toolchain

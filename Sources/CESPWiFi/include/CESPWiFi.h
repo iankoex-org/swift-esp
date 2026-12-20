@@ -1,5 +1,5 @@
-// CESPWiFi — per-component bindings for ESP-IDF's WiFi API.
-// Import only what you need; the full surface is also in CESPIDF.
+// CESPWiFi — bindings for ESP-IDF's Wi-Fi API.
+// Wi-Fi is kept out of CESPIDF because esp_wifi.h needs wpa_supplicant headers.
 
 #ifndef CESP_WIFI_H
 #define CESP_WIFI_H

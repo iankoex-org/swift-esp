@@ -2,11 +2,15 @@ import Foundation
 
 /// Byte-level templates for the SDK bundle and the header probe.
 public enum Templates {
-    public static let findToolchain = """
-        # Sourced by the ESP Swift SDK wrappers. Sets SWIFT_ESP_TC_BIN to a swift.org
+    public static func findToolchain(expectedSwiftVersion: String) -> String {
+        """
+        # Sourced by the swift-esp SDK wrappers. Sets SWIFT_ESP_TC_BIN to a swift.org
         # toolchain's bin directory. Override with SWIFT_ESP_TOOLCHAIN_BIN if needed.
+        SWIFT_ESP_REQUIRED_SWIFT='\(expectedSwiftVersion)'
         _swift_esp_ok() {
-          [ -x "$1/swiftc" ] && [ -d "$1/../lib/swift/embedded" ]
+          [ -x "$1/swiftc" ] && [ -d "$1/../lib/swift/embedded" ] || return 1
+          _v="$("$1/swiftc" -version 2>/dev/null | sed -n 's/.*Swift version \\([0-9][0-9.]*\\).*/\\1/p' | head -1)"
+          [ "$_v" = "$SWIFT_ESP_REQUIRED_SWIFT" ]
         }
         _swift_esp_find() {
           if [ -n "${SWIFT_ESP_TOOLCHAIN_BIN:-}" ] && _swift_esp_ok "$SWIFT_ESP_TOOLCHAIN_BIN"; then
@@ -34,12 +38,14 @@ public enum Templates {
               /usr/local/swift/usr/bin; do
             if _swift_esp_ok "$_dir"; then SWIFT_ESP_TC_BIN="$_dir"; return 0; fi
           done
-          echo "error: no swift.org toolchain with Embedded Swift support found." >&2
-          echo "       Install one, or set SWIFT_ESP_TOOLCHAIN_BIN=/path/to/xctoolchain/usr/bin" >&2
+          echo "error: this swift-esp SDK bundle requires Swift $SWIFT_ESP_REQUIRED_SWIFT." >&2
+          echo "       Install it with: swiftly install $SWIFT_ESP_REQUIRED_SWIFT && swiftly use $SWIFT_ESP_REQUIRED_SWIFT" >&2
+          echo "       Or set SWIFT_ESP_TOOLCHAIN_BIN=/path/to/xctoolchain/usr/bin" >&2
           return 1
         }
         _swift_esp_find || exit 1
         """
+    }
 
     public static let swiftcWrapper = """
         #!/bin/sh
@@ -174,6 +180,26 @@ public enum Templates {
         "aarch64-unknown-linux-musl",
     ]
 
+    public static func bundleInfoJSON(
+        swiftVersion: String,
+        idfVersion: String,
+        target: String,
+        triple: String,
+        revision: String
+    ) -> String {
+        """
+        {
+          "schemaVersion": "1.0",
+          "swiftVersion": "\(swiftVersion)",
+          "idfVersion": "\(idfVersion)",
+          "target": "\(target)",
+          "triple": "\(triple)",
+          "revision": "\(revision)"
+        }
+
+        """
+    }
+
     public static func probePackage(repoPath: String) -> String {
         """
         // swift-tools-version: 6.3
@@ -186,21 +212,22 @@ public enum Templates {
             targets: [
                 .target(name: "Probe", dependencies: [
                     .product(name: "ESPIDF", package: "swift-esp"),
-                    .product(name: "ESPShims", package: "swift-esp"),
                     .product(name: "ESPGPIO", package: "swift-esp"),
-                    .product(name: "ESPRMT", package: "swift-esp"),
                     .product(name: "ESPI2C", package: "swift-esp"),
                     .product(name: "ESPSPI", package: "swift-esp"),
                     .product(name: "ESPUART", package: "swift-esp"),
                     .product(name: "ESPLEDC", package: "swift-esp"),
                     .product(name: "ESPADC", package: "swift-esp"),
                     .product(name: "ESPWiFi", package: "swift-esp"),
+                    .product(name: "ESPSockets", package: "swift-esp"),
                     .product(name: "ESPHTTP", package: "swift-esp"),
                     .product(name: "ESP802154", package: "swift-esp"),
                     .product(name: "ESPBluetooth", package: "swift-esp"),
+                    .product(name: "ESPHID", package: "swift-esp"),
                     .product(name: "ESPCxx", package: "swift-esp"),
                     .product(name: "ESPCore", package: "swift-esp"),
-                    .product(name: "ESPBindings", package: "swift-esp"),
+                    .product(name: "ESPStorage", package: "swift-esp"),
+                    .product(name: "ESPPeripherals", package: "swift-esp"),
                 ])
             ]
         )
@@ -210,23 +237,82 @@ public enum Templates {
 
     public static let probeSource = """
         import ESPIDF
-        import ESPShims
         import ESPGPIO
-        import ESPRMT
         import ESPI2C
         import ESPSPI
         import ESPUART
         import ESPLEDC
         import ESPADC
         import ESPWiFi
+        import ESPSockets
         import ESPHTTP
         import ESP802154
         import ESPBluetooth
+        import ESPHID
         import ESPCxx
         import ESPCore
-        import ESPBindings
+        import ESPStorage
+        import ESPPeripherals
 
-        func probeTask(_ argument: UnsafeMutableRawPointer?) {}
+        func probeAddressableLED(_ led: AddressableLED, color: RGBColor) throws {
+            try led.setColor(color)
+            try led.turnOff()
+            led.stop()
+        }
+
+        func probeWirelessScanner(_ scanner: WirelessScanner) throws(EspError) -> [WirelessAccessPoint] {
+            let accessPoints = try scanner.scan()
+            for accessPoint in accessPoints {
+                let _: String = accessPoint.ssid
+                let _: Int = accessPoint.rssi
+                let _: UInt8 = accessPoint.channel
+                let _: WirelessAuthenticationMode = accessPoint.authenticationMode
+                let _: String = accessPoint.authenticationMode.name
+            }
+            return accessPoints
+        }
+
+        func probeBluetoothPeer(_ peer: BluetoothPeerIdentifier) {
+            let _: String = peer.address
+            let _: [UInt8] = peer.bytes
+        }
+
+        func probeBluetoothWrite(_ peer: BluetoothPeerIdentifier, _ value: [UInt8]) {
+            let _ = peer
+            let _ = value
+        }
+
+        func probeBluetoothPeripheral(_ peripheral: BluetoothPeripheral) throws(EspError) {
+            let serviceUUID = BluetoothUUID(value: 0x180F)
+            let _: BluetoothUUID = BluetoothUUID.batteryService
+            let _: String = serviceUUID.uuidString
+            let _: [UInt8] = BluetoothPeerIdentifier(bytes: [1, 2, 3, 4, 5, 6])!.bytes
+            let receiveCharacteristic = GATTCharacteristic(
+                uuid: BluetoothUUID(value: 0x2A37),
+                properties: [.write, .writeWithoutResponse]
+            )
+            let transmitCharacteristic = GATTCharacteristic(
+                uuid: BluetoothUUID("6e400003-b5a3-f393-e0a9-e50e24dcca9e")!,
+                properties: [.notify]
+            )
+            peripheral.onConnect(probeBluetoothPeer)
+            peripheral.onDisconnect(probeBluetoothPeer)
+            peripheral.onWrite(to: receiveCharacteristic.uuid, probeBluetoothWrite)
+            try peripheral.addService(
+                GATTService(
+                    uuid: serviceUUID,
+                    characteristics: [receiveCharacteristic, transmitCharacteristic]
+                )
+            )
+            try peripheral.startAdvertising()
+            try peripheral.notify(transmitCharacteristic.uuid, value: [0x01])
+            peripheral.stop()
+
+            let advertisement = BluetoothAdvertisement(name: "Probe", serviceUUIDs: [serviceUUID])
+            let advertiser = try BluetoothAdvertiser(advertisement: advertisement)
+            try advertiser.start()
+            advertiser.stop()
+        }
 
         // Touch one representative declaration from every public module. If a header
         // or one of its transitive includes is missing, the module build fails here.
@@ -244,19 +330,37 @@ public enum Templates {
             let _ = uart_config_t()
             let _ = ledc_timer_config_t()
             let _ = adc_oneshot_unit_init_cfg_t()
-            let _ = shim_wifi_init_config_default()
             let _ = shim_httpd_default_config()
-            let _ = shim_bt_controller_init_config_default()
+            let _: sockaddr_in = sockaddr_in()
+            let _: UInt16 = shim_htons(53)
+            let _ = shim_ble_hid_set_device_name
             let _: esp_ieee802154_state_t = ESP_IEEE802154_RADIO_IDLE
             let _ = shim_usb_serial_jtag_driver_config_default()
             let _ = cxx_add(1, 2)
             let _ = shim_snprintf_int(nil, 0, "", 0)  // raw C shim via ESPIDF
             let _ = ESP.ticks(fromMilliseconds: 10)
             ESP.delay(microseconds: 10)
-            ESP.check(ESP_OK)
-            let _ = ESP.createTask(
-                name: "probe", stackDepth: 4096, priority: 5, entry: probeTask
-            )
+            let _: (Int32) -> EspError = { EspError(code: $0) }
+            let _ = Nvs.self
+            let _ = EspPartition.self
+            let _ = EspPartitionInfo.self
+            let _ = EspPartitionMapping.self
+            let _ = RGBColor(red: 16, green: 16, blue: 16)
+            let _ = RGBColor.off
+            let _ = RGBColor.white
+            let _: PeripheralError = .invalidPin(-1)
+            let _: PeripheralError = .stopped
+            let _: (Int) throws -> AddressableLED = { try AddressableLED(gpio: $0) }
+            let _: (AddressableLED, RGBColor) throws -> Void = probeAddressableLED
+            let _: WirelessAuthenticationMode = .wpa2Personal
+            let _: WirelessAuthenticationMode = .unknown
+            let _: (WirelessScanner) throws(EspError) -> [WirelessAccessPoint] = probeWirelessScanner
+            let _ = WirelessScanner()
+            let _: BluetoothAdvertisement = BluetoothAdvertisement(name: "Probe")
+            let _: GATTCharacteristicProperties = [.write, .writeWithoutResponse, .notify]
+            let _: (BluetoothUUID) -> BluetoothUUID? = { BluetoothUUID($0.uuidString) }
+            let _: (BluetoothPeripheral) throws(EspError) -> Void = probeBluetoothPeripheral
+            let _: (BluetoothAdvertiser) throws(EspError) -> Void = { try $0.start() }
         }
 
         """

@@ -24,13 +24,15 @@ struct ESPSDKTool {
 
 enum CLI {
     static let usage = """
-        esp-sdk — host tooling for swift-esp
+        swift-esp — host tooling for swift-esp
 
         Usage:
-          esp-sdk bundle [options]
-          esp-sdk includes [options]
-          esp-sdk check-headers [options]
-          esp-sdk eim path [NAME]
+          swift-esp bundle [options]
+          swift-esp includes [options]
+          swift-esp check-headers [options]
+          swift-esp doctor [--target TARGET]
+          swift-esp init [DIR] [--force]
+          swift-esp eim path [NAME]
 
         bundle options:
           --target TARGET      ESP-IDF target (default: esp32c6)
@@ -38,6 +40,7 @@ enum CLI {
           --idf-path PATH      custom ESP-IDF checkout
           --sysroot PATH       GCC sysroot (default: detected from EIM tools)
           --swiftc PATH        swift.org swiftc (default: discovered)
+          --revision REV       bundle revision (default: sdk/VERSION)
           --out DIR            output directory (default: sdk/build)
 
         includes options:
@@ -49,8 +52,14 @@ enum CLI {
           --out DIR            log directory (default: sdk/build)
 
         check-headers options:
-          --sdk-id ID          installed Swift SDK id
+          --sdk-id ID          installed Swift SDK id (default: detected)
           --repo PATH          package root (default: current directory)
+
+        doctor options:
+          --target TARGET      ESP-IDF target (default: esp32c6)
+
+        init options:
+          --force              overwrite existing files
         """
 
     static func run(arguments: [String]) async throws {
@@ -66,7 +75,7 @@ enum CLI {
                     rest,
                     allowed: [
                         "--target", "--eim-idf", "--idf-path",
-                        "--sysroot", "--swiftc", "--out",
+                        "--sysroot", "--swiftc", "--out", "--revision",
                     ]
                 )
                 try await BundleBuilder.build(
@@ -76,7 +85,8 @@ enum CLI {
                         idfPath: parsed.options["--idf-path"],
                         sysroot: parsed.options["--sysroot"],
                         swiftc: parsed.options["--swiftc"],
-                        outDirectory: parsed.options["--out"]
+                        outDirectory: parsed.options["--out"],
+                        revision: parsed.options["--revision"]
                     )
                 )
 
@@ -99,7 +109,7 @@ enum CLI {
                     eimName: parsed.options["--eim-idf"]
                 )
                 let activation = parsed.options["--activation-script"] ?? idf.activationScript
-                let out = FileOps.absolute(parsed.options["--out"] ?? "sdk/build")
+                let out = FileOps.absolute(parsed.options["--out"] ?? Versions.defaultBuildDirectory())
                 let scratch = FileOps.absolute(parsed.options["--scratch"] ?? FileOps.join(out, "scratch-idf"))
 
                 FileHandle.standardError.write(
@@ -123,9 +133,22 @@ enum CLI {
                     repoPath: parsed.options["--repo"]
                 )
 
+            case "doctor":
+                let parsed = try parse(rest, allowed: ["--target"])
+                let healthy = try await Doctor.run(target: parsed.options["--target"])
+                if !healthy { exit(1) }
+
+            case "init":
+                let parsed = try parse(rest, allowed: ["--force"])
+                let directory = parsed.positionals.first ?? "."
+                try InitProject.run(
+                    directory: directory,
+                    force: parsed.options["--force"] != nil
+                )
+
             case "eim":
                 guard rest.first == "path" else {
-                    throw ToolError("error: usage: esp-sdk eim path [NAME]")
+                    throw ToolError("error: usage: swift-esp eim path [NAME]")
                 }
                 let installation = try EIM.resolve(name: rest.dropFirst().first)
                 print(installation.idfPath)

@@ -33,9 +33,9 @@ runs:
       uses: actions/cache@v4
       with:
         path: ~/.ccache
-        key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-idf6.1-${{ github.sha }}
+        key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-idf6.1.1-${{ github.sha }}
         restore-keys: |
-          ccache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-idf6.1-
+          ccache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-idf6.1.1-
 
     # The EIM installer checks installed tool versions and reuses matching
     # toolchains, so caching /tmp/esp skips the download and decompression of
@@ -44,14 +44,14 @@ runs:
       uses: actions/cache@v4
       with:
         path: /tmp/esp
-        key: eim-tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-py312-v0.20.1-idf6.1-v1
+        key: eim-tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-py312-v0.20.1-idf6.1.1-v1
         restore-keys: |
-          eim-tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-py312-v0.20.1-idf6.1-
+          eim-tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-py312-v0.20.1-idf6.1.1-
 
     # The official install action does not expose EIM's --idf-tools or
     # --idf-features flags. Invoke EIM directly so CI installs only the
     # toolchain and features this repository actually uses.
-    - name: Install ESP-IDF v6.1
+    - name: Install ESP-IDF v6.1.1
       shell: bash
       run: |
         set -euo pipefail
@@ -65,7 +65,7 @@ runs:
         unzip -q -o "$RUNNER_TEMP/eim.zip" -d "$RUNNER_TEMP/eim"
         chmod +x "$RUNNER_TEMP/eim/eim"
         "$RUNNER_TEMP/eim/eim" install \
-          -i v6.1 \
+          -i v6.1.1 \
           -t "$IDF_TARGET" \
           -p "$RUNNER_TEMP/esp/idf" \
           --tool-install-folder-name /tmp/esp \
@@ -78,7 +78,7 @@ runs:
           --do-not-track true \
           -n true \
           -r true
-        ACTIVATE="$HOME/.espressif/tools/activate_idf_v6.1.sh"
+        ACTIVATE="$HOME/.espressif/tools/activate_idf_v6.1.1.sh"
         ENV_OUT="$("$ACTIVATE" -e)"
         IDF_PATH="$(printf '%s\n' "$ENV_OUT" | sed -n 's/^IDF_PATH=//p')"
         IDF_PATH_LINE="$(printf '%s\n' "$ENV_OUT" | sed -n 's/^PATH=//p')"
@@ -101,7 +101,7 @@ runs:
     - name: Build portable SDK bundle
       shell: bash
       run: |
-        sdk/esp-sdk bundle --target "$IDF_TARGET"
+        sdk/swift-esp bundle --target "$IDF_TARGET"
         "$(command -v swift)" sdk install "sdk/build/${SDK_ID}.tar.gz"
 
     - name: Verify bundle portability
@@ -125,7 +125,7 @@ runs:
     - name: Header/module coverage probe
       shell: bash
       run: |
-        sdk/esp-sdk check-headers --sdk-id "$SDK_ID"
+        sdk/swift-esp check-headers --sdk-id "$SDK_ID"
 
     # Build the actual package, not a stub: this exercises the ClangImporter
     # over ESP-IDF headers and the ergonomic wrappers.
@@ -133,7 +133,7 @@ runs:
       shell: bash
       run: |
         "$(command -v swift)" build -c release --swift-sdk "$SDK_ID" --build-system native
-        test -f .build/riscv32-none-none-eabi/release/Modules/ESPBindings.swiftmodule
+        test -f .build/riscv32-none-none-eabi/release/Modules/ESPStorage.swiftmodule
 
     - name: Smoke-test cross-compilation (consumer app)
       shell: bash
@@ -150,13 +150,13 @@ runs:
             targets: [
                 .target(name: "App", dependencies: [
                     .product(name: "ESPCore", package: "swift-esp"),
-                    .product(name: "ESPBindings", package: "swift-esp"),
+                    .product(name: "ESPStorage", package: "swift-esp"),
                 ], path: "Source/App")
             ]
         )
         EOF
         cat > Source/App/App.swift <<'EOF'
-        import ESPBindings
+        import ESPStorage
         import ESPCore
 
         @_cdecl("app_main")

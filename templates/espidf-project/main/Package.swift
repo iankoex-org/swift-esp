@@ -8,15 +8,13 @@ let package = Package(
         .library(name: "App", type: .static, targets: ["App"])
     ],
     dependencies: [
-        .package(name: "swift-esp", url: "https://github.com/iankoex-org/swift-esp.git", from: "0.1.0")
+        .package(name: "swift-esp", url: "https://github.com/iankoex-org/swift-esp.git", from: "0.1.2")
     ],
     targets: [
         .target(
             name: "App",
             dependencies: [
-                .product(name: "ESPCore", package: "swift-esp"),
-                .product(name: "ESPShims", package: "swift-esp"),
-                .product(name: "ESPBindings", package: "swift-esp"),
+                .product(name: "ESPCore", package: "swift-esp")
             ]
         )
     ]

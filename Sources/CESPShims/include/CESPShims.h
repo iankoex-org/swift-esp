@@ -14,6 +14,7 @@
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 #include <stddef.h>
 #include <stdio.h>
 
@@ -74,6 +75,40 @@ static inline void shim_esp_rom_printf(const char *message) {
 static inline int shim_snprintf_int(char *buffer, size_t size,
                                     const char *label, int value) {
     return snprintf(buffer, size, "%s%d", label, value);
+}
+
+// xSemaphoreCreateMutex/CreateBinary/Take/Give are preprocessor macros in
+// semphr.h, invisible to Swift. Expose ordinary functions.
+static inline SemaphoreHandle_t shim_mutex_create(void) {
+    return xSemaphoreCreateMutex();
+}
+
+static inline void shim_mutex_destroy(SemaphoreHandle_t mutex) {
+    vSemaphoreDelete(mutex);
+}
+
+static inline void shim_mutex_lock(SemaphoreHandle_t mutex) {
+    xSemaphoreTake(mutex, portMAX_DELAY);
+}
+
+static inline void shim_mutex_unlock(SemaphoreHandle_t mutex) {
+    xSemaphoreGive(mutex);
+}
+
+static inline SemaphoreHandle_t shim_signal_create(void) {
+    return xSemaphoreCreateBinary();
+}
+
+static inline void shim_signal_destroy(SemaphoreHandle_t signal) {
+    vSemaphoreDelete(signal);
+}
+
+static inline void shim_signal_send(SemaphoreHandle_t signal) {
+    xSemaphoreGive(signal);
+}
+
+static inline BaseType_t shim_signal_wait(SemaphoreHandle_t signal, TickType_t ticks) {
+    return xSemaphoreTake(signal, ticks);
 }
 
 #endif /* CESP_SHIMS_H */

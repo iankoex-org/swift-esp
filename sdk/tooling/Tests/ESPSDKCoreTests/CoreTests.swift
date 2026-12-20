@@ -7,7 +7,7 @@ import Testing
 struct VersionTests {
     @Test("Swift version parsing normalizes to three components")
     func swiftVersion() {
-        #expect(Versions.swiftVersion(from: "Swift version 6.4.1 (swift-6.4.1-RELEASE)") == "6.4.1")
+        #expect(Versions.swiftVersion(from: "Swift version 6.4.4 (swift-6.4.4-RELEASE)") == "6.4.4")
         #expect(Versions.swiftVersion(from: "Swift version 6.4 (swift-6.4-RELEASE)") == "6.4.0")
         #expect(Versions.swiftVersion(from: "no version here") == nil)
     }
@@ -16,8 +16,8 @@ struct VersionTests {
     func idfVersionFile() async throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(atPath: root) }
-        try "v6.1\n".write(toFile: FileOps.join(root, "version.txt"), atomically: true, encoding: .utf8)
-        #expect(await Versions.idfVersion(idfPath: root) == "6.1")
+        try "v6.1.1\n".write(toFile: FileOps.join(root, "version.txt"), atomically: true, encoding: .utf8)
+        #expect(await Versions.idfVersion(idfPath: root) == "6.1.1")
     }
 
     @Test("ESP-IDF version falls back to version.cmake")
@@ -30,7 +30,15 @@ struct VersionTests {
             set(IDF_VERSION_PATCH 0)
             """
         try FileOps.write(cmake, to: FileOps.join(root, "tools/cmake/version.cmake"))
-        #expect(await Versions.idfVersion(idfPath: root) == "6.1")
+        #expect(await Versions.idfVersion(idfPath: root) == "6.1.0")
+    }
+
+    @Test("ESP-IDF version includes the patch component")
+    func idfVersionPatch() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        try FileOps.write("v6.1.1\n", to: FileOps.join(root, "version.txt"))
+        #expect(await Versions.idfVersion(idfPath: root) == "6.1.1")
     }
 
     @Test("Target to GCC toolchain mapping")
@@ -96,9 +104,9 @@ struct EIMTests {
         let json = """
             {
               "idfInstalled": [
-                {"id": "a", "name": "v6.1", "path": "/idf/a", "idfToolsPath": "/tools/a",
+                {"id": "a", "name": "v6.1.1", "path": "/idf/a", "idfToolsPath": "/tools/a",
                  "activationScript": "\(activation)", "status": "finished"},
-                {"id": "b", "name": "v6.1", "path": "/idf/b", "idfToolsPath": "/tools/b",
+                {"id": "b", "name": "v6.1.1", "path": "/idf/b", "idfToolsPath": "/tools/b",
                  "activationScript": "\(activation)", "status": "in_progress"}
               ],
               "idfSelectedId": "a"
@@ -110,7 +118,7 @@ struct EIMTests {
         let installation = try EIM.resolve(jsonPathOverride: state)
         #expect(installation.idfPath == "/idf/a")
 
-        let byName = try EIM.resolve(name: "v6.1", jsonPathOverride: state)
+        let byName = try EIM.resolve(name: "v6.1.1", jsonPathOverride: state)
         #expect(byName.idfPath == "/idf/a")
     }
 
@@ -199,9 +207,16 @@ struct TemplateTests {
             Templates.swiftSDKJSON(triple: flags.triple),
             Templates.toolsetJSON(flags: flags),
             Templates.artifactInfoJSON(
-                name: "swift-6.4.1_esp32c6-idf6.1-0.1.0",
+                name: "swift-6.4.4_esp32c6-idf6.1.1-0.1.2",
                 supportedTriples: Templates.supportedHostTriples,
                 version: "0.1.0"
+            ),
+            Templates.bundleInfoJSON(
+                swiftVersion: "6.4.4",
+                idfVersion: "6.1.1",
+                target: "esp32c6",
+                triple: "riscv32-none-none-eabi",
+                revision: "0.1.2"
             ),
         ]
         for document in documents {
@@ -214,7 +229,30 @@ struct TemplateTests {
     func probePackage() {
         let package = Templates.probePackage(repoPath: "/tmp/swift-esp")
         #expect(package.contains(".package(name: \"swift-esp\", path: \"/tmp/swift-esp\")"))
-        #expect(package.contains("ESPBindings"))
+        #expect(package.contains("ESPStorage"))
+        #expect(!package.contains("ESPBindings"))
+        #expect(!package.contains("ESPShims"))
+        #expect(package.contains("ESPPeripherals"))
+        #expect(package.contains(".product(name: \"ESPWiFi\", package: \"swift-esp\")"))
+        #expect(Templates.probeSource.contains("import ESPPeripherals"))
+        #expect(Templates.probeSource.contains("AddressableLED"))
+        #expect(Templates.probeSource.contains("import ESPWiFi"))
+        #expect(Templates.probeSource.contains("WirelessScanner"))
+        #expect(Templates.probeSource.contains("import ESPStorage"))
+        #expect(!Templates.probeSource.contains("ESPBindings"))
+        #expect(!Templates.probeSource.contains("ESPShims"))
+        #expect(Templates.probeSource.contains("import ESPBluetooth"))
+        #expect(Templates.probeSource.contains("BluetoothPeripheral"))
+        #expect(Templates.probeSource.contains("BluetoothAdvertiser"))
+        #expect(Templates.probeSource.contains("BluetoothUUID"))
+        #expect(Templates.probeSource.contains("GATTService"))
+    }
+
+    @Test("Toolchain finder requires the bundle's Swift version")
+    func findToolchainVersionCheck() {
+        let script = Templates.findToolchain(expectedSwiftVersion: "6.4.4")
+        #expect(script.contains("SWIFT_ESP_REQUIRED_SWIFT='6.4.4'"))
+        #expect(script.contains("Swift version"))
     }
 }
 
@@ -265,7 +303,7 @@ struct PortabilityTests {
 private func temporaryDirectory() throws -> String {
     let path = FileOps.join(
         NSTemporaryDirectory(),
-        "esp-sdk-tests-\(UUID().uuidString)"
+        "swift-esp-tests-\(UUID().uuidString)"
     )
     try FileOps.ensureDirectory(path)
     return path

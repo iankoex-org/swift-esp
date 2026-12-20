@@ -9,7 +9,7 @@ let package = Package(
     name: "ESPSDKTooling",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "esp-sdk", targets: ["ESPSDKTool"])
+        .executable(name: "swift-esp", targets: ["ESPSDKTool"])
     ],
     dependencies: [
         .package(

@@ -7,7 +7,7 @@ public struct BundleOptions: Sendable {
     public var sysroot: String?
     public var swiftc: String?
     public var outDirectory: String?
-    public var revision: String
+    public var revision: String?
 
     public init(
         target: String? = nil,
@@ -16,7 +16,7 @@ public struct BundleOptions: Sendable {
         sysroot: String? = nil,
         swiftc: String? = nil,
         outDirectory: String? = nil,
-        revision: String = "0.1.0"
+        revision: String? = nil
     ) {
         self.target = target
         self.eimIDF = eimIDF
@@ -32,8 +32,8 @@ public enum BundleBuilder {
     public static func build(_ options: BundleOptions) async throws {
         let env = EnvironmentResolver.environment()
         let target = options.target ?? env["IDF_TARGET"] ?? "esp32c6"
-        let out = FileOps.absolute(options.outDirectory ?? "sdk/build")
-        let revision = options.revision
+        let out = FileOps.absolute(options.outDirectory ?? Versions.defaultBuildDirectory())
+        let revision = options.revision ?? Versions.toolingRevision()
 
         let idf = try EnvironmentResolver.idf(explicitPath: options.idfPath, eimName: options.eimIDF)
 
@@ -127,10 +127,17 @@ public enum BundleBuilder {
             try FileOps.copyContents(of: cLibraryInclude, to: picolibcInclude)
         }
 
-        try copyIDFHeaders(
+        let headerManifest = try copyIDFHeaders(
             includes: includes,
             cLibraryInclude: cLibraryInclude,
-            destination: includeRoot
+            destination: includeRoot,
+            idfPath: idf.idfPath
+        )
+        try writeText(
+            headerManifest.sorted { $0.key < $1.key }
+                .map { "\($0.key)\t\($0.value)" }
+                .joined(separator: "\n"),
+            to: FileOps.join(bundle, "header-manifest.txt")
         )
 
         // Expose GCC's float.h for picolibc's sys/config.h.
@@ -147,8 +154,15 @@ public enum BundleBuilder {
 
         try copyBluetoothLayout(idfPath: idf.idfPath, target: target, bundle: bundle)
         try await copySwiftResources(toolchainBin: toolchainBin, triple: flags.triple, bundle: bundle)
-        try writeMetadata(bundle: bundle, triple: flags.triple)
-        try writeWrappers(bundle: bundle)
+        try writeMetadata(
+            bundle: bundle,
+            triple: flags.triple,
+            swiftVersion: swiftVersion,
+            idfVersion: idfVersion,
+            target: target,
+            revision: revision
+        )
+        try writeWrappers(bundle: bundle, swiftVersion: swiftVersion)
         try writeToolset(bundle: bundle, flags: flags)
 
         try checkPortability(bundle: bundle, idfPath: idf.idfPath, sysroot: sysroot)
@@ -163,11 +177,44 @@ public enum BundleBuilder {
 
     // MARK: - Header assembly
 
+    @discardableResult
     static func copyIDFHeaders(
         includes: [String],
         cLibraryInclude: String,
-        destination: String
-    ) throws {
+        destination: String,
+        idfPath: String = ""
+    ) throws -> [String: String] {
+        var provenance: [String: String] = [:]
+        var conflicts: [(relative: String, existing: String, new: String)] = []
+
+        func addFile(from source: String, to target: String, relative: String) throws {
+            if let existing = provenance[relative] {
+                let existingData = try Data(contentsOf: URL(fileURLWithPath: existing))
+                let newData = try Data(contentsOf: URL(fileURLWithPath: source))
+                if existingData == newData { return }
+                conflicts.append((relative, existing, source))
+            }
+            // Last include directory wins, matching the flat bundle's
+            // historical layout; later entries are the concrete headers that
+            // forwarding wrappers (#include_next) expect to reach.
+            provenance[relative] = source
+            try FileOps.copyFile(from: source, to: target)
+        }
+
+        func copyTree(_ source: String, _ target: String, _ prefix: String) throws {
+            try FileOps.ensureDirectory(target)
+            for name in try FileOps.contents(of: source) where !name.hasPrefix(".") {
+                let path = FileOps.join(source, name)
+                let childTarget = FileOps.join(target, name)
+                let relative = prefix.isEmpty ? name : "\(prefix)/\(name)"
+                if FileOps.isDirectory(path) {
+                    try copyTree(path, childTarget, relative)
+                } else {
+                    try addFile(from: path, to: childTarget, relative: relative)
+                }
+            }
+        }
+
         for directory in includes {
             let entries = try FileOps.contents(of: directory).filter { !$0.hasPrefix(".") }
 
@@ -180,34 +227,44 @@ public enum BundleBuilder {
                 {
                     continue
                 }
-                try FileOps.copyFile(from: path, to: FileOps.join(destination, name))
+                try addFile(from: path, to: FileOps.join(destination, name), relative: name)
             }
 
             // Prefix-style includes ("freertos/FreeRTOS.h", "soc/...").
             for name in entries {
                 let path = FileOps.join(directory, name)
                 guard FileOps.isDirectory(path) else { continue }
-                let target = FileOps.join(destination, name)
-                try FileOps.ensureDirectory(target)
-                try copyVisibleContents(of: path, to: target)
+                try copyTree(path, FileOps.join(destination, name), name)
             }
         }
-    }
 
-    /// Copies a header tree the way the shell's `copy_tree` did: dotfiles are
-    /// skipped at every level because shell globs do not match them.
-    static func copyVisibleContents(of source: String, to destination: String) throws {
-        try FileOps.ensureDirectory(destination)
-        for name in try FileOps.contents(of: source) where !name.hasPrefix(".") {
-            let path = FileOps.join(source, name)
-            let target = FileOps.join(destination, name)
-            if FileOps.isDirectory(path) {
-                try FileOps.ensureDirectory(target)
-                try copyVisibleContents(of: path, to: target)
-            } else {
-                try FileOps.copyFile(from: path, to: target)
+        if !conflicts.isEmpty {
+            // ESP-IDF intentionally shadows headers across include paths (for
+            // example lwip/include/lwip/sockets.h before lwip/src/include).
+            // Keep the first occurrence, matching compiler include order, and
+            // report the shadowed copies so they are visible.
+            let prefix = idfPath.isEmpty ? "" : idfPath + "/"
+            func relative(_ path: String) -> String {
+                prefix.isEmpty || !path.hasPrefix(prefix)
+                    ? (path as NSString).lastPathComponent
+                    : String(path.dropFirst(prefix.count))
+            }
+            print("note: \(conflicts.count) shadowed ESP-IDF header(s) (last include dir wins):")
+            for conflict in conflicts.prefix(20) {
+                print("  \(conflict.relative): replaced \(relative(conflict.existing)) with \(relative(conflict.new))")
             }
         }
+        // Store provenance relative to ESP-IDF so the bundle stays portable.
+        let prefix = idfPath.isEmpty ? "" : idfPath + "/"
+        var portable: [String: String] = [:]
+        for (header, source) in provenance {
+            if !prefix.isEmpty, source.hasPrefix(prefix) {
+                portable[header] = String(source.dropFirst(prefix.count))
+            } else {
+                portable[header] = (source as NSString).lastPathComponent
+            }
+        }
+        return portable
     }
 
     static func findGCCFloatHeader(sysroot: String, toolchainName: String) -> String? {
@@ -331,18 +388,38 @@ public enum BundleBuilder {
 
     // MARK: - Metadata
 
-    static func writeMetadata(bundle: String, triple: String) throws {
+    static func writeMetadata(
+        bundle: String,
+        triple: String,
+        swiftVersion: String,
+        idfVersion: String,
+        target: String,
+        revision: String
+    ) throws {
         try writeText(Templates.swiftSDKJSON(triple: triple), to: FileOps.join(bundle, "swift-sdk.json"))
+        try writeText(
+            Templates.bundleInfoJSON(
+                swiftVersion: swiftVersion,
+                idfVersion: idfVersion,
+                target: target,
+                triple: triple,
+                revision: revision
+            ),
+            to: FileOps.join(bundle, "swift-esp-bundle.json")
+        )
     }
 
     static func writeToolset(bundle: String, flags: TargetFlags) throws {
         try writeText(Templates.toolsetJSON(flags: flags), to: FileOps.join(bundle, "toolset.json"))
     }
 
-    static func writeWrappers(bundle: String) throws {
+    static func writeWrappers(bundle: String, swiftVersion: String) throws {
         let bin = FileOps.join(bundle, "bin")
         try FileOps.ensureDirectory(bin)
-        try writeText(Templates.findToolchain, to: FileOps.join(bin, "_find-toolchain.sh"))
+        try writeText(
+            Templates.findToolchain(expectedSwiftVersion: swiftVersion),
+            to: FileOps.join(bin, "_find-toolchain.sh")
+        )
         try writeText(Templates.swiftcWrapper, to: FileOps.join(bin, "swiftc"), executable: true)
         try writeText(Templates.clangWrapper, to: FileOps.join(bin, "clang"), executable: true)
         try writeText(Templates.clangPlusPlusWrapper, to: FileOps.join(bin, "clang++"), executable: true)

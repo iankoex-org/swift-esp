@@ -2,17 +2,15 @@
 import PackageDescription
 
 let package = Package(
-    name: "BleAdv",
+    name: "BluetoothAdvertising",
     platforms: [.macOS(.v13)],
-    products: [.library(name: "BleAdv", type: .static, targets: ["BleAdv"])],
+    products: [.library(name: "BluetoothAdvertising", type: .static, targets: ["BluetoothAdvertising"])],
     dependencies: [.package(name: "swift-esp", path: "../../..")],
     targets: [
         .target(
-            name: "BleAdv",
+            name: "BluetoothAdvertising",
             dependencies: [
                 .product(name: "ESPBluetooth", package: "swift-esp"),
-                .product(name: "ESPShims", package: "swift-esp"),
-                .product(name: "ESPBindings", package: "swift-esp"),
                 .product(name: "ESPCore", package: "swift-esp"),
             ]
         )

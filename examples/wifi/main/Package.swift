@@ -2,17 +2,15 @@
 import PackageDescription
 
 let package = Package(
-    name: "WifiScan",
+    name: "WiFiScanner",
     platforms: [.macOS(.v13)],
-    products: [.library(name: "WifiScan", type: .static, targets: ["WifiScan"])],
+    products: [.library(name: "WiFiScanner", type: .static, targets: ["WiFiScanner"])],
     dependencies: [.package(name: "swift-esp", path: "../../..")],
     targets: [
         .target(
-            name: "WifiScan",
+            name: "WiFiScanner",
             dependencies: [
                 .product(name: "ESPWiFi", package: "swift-esp"),
-                .product(name: "ESPShims", package: "swift-esp"),
-                .product(name: "ESPBindings", package: "swift-esp"),
                 .product(name: "ESPCore", package: "swift-esp"),
             ]
         )

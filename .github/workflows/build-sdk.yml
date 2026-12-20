@@ -21,9 +21,9 @@ jobs:
     env:
       IDF_TARGET: esp32c6
       ESP_TOOLS: /tmp/esp
-      SWIFT_VERSION: "6.4.1"
-      SDK_ID: swift-6.4.1_esp32c6-idf6.1-0.1.0
-      ARTIFACT_NAME: esp32c6-swift-6.4.1-idf6.1-ubuntu-24.04
+      SWIFT_VERSION: "6.4.4"
+      SDK_ID: swift-6.4.4_esp32c6-idf6.1.1-0.1.2
+      ARTIFACT_NAME: esp32c6-swift-6.4.4-idf6.1.1-ubuntu-24.04
     steps:
       - uses: useblacksmith/checkout@v1
       - uses: ./.github/actions/build-sdk
@@ -36,9 +36,9 @@ jobs:
     env:
       IDF_TARGET: esp32c3
       ESP_TOOLS: /tmp/esp
-      SWIFT_VERSION: "6.4.1"
-      SDK_ID: swift-6.4.1_esp32c3-idf6.1-0.1.0
-      ARTIFACT_NAME: esp32c3-swift-6.4.1-idf6.1-ubuntu-24.04
+      SWIFT_VERSION: "6.4.4"
+      SDK_ID: swift-6.4.4_esp32c3-idf6.1.1-0.1.2
+      ARTIFACT_NAME: esp32c3-swift-6.4.4-idf6.1.1-ubuntu-24.04
     steps:
       - uses: useblacksmith/checkout@v1
       - uses: ./.github/actions/build-sdk
@@ -55,9 +55,9 @@ jobs:
     env:
       IDF_TARGET: esp32c6
       ESP_TOOLS: /tmp/esp
-      SWIFT_VERSION: "6.4.1"
-      SDK_ID: swift-6.4.1_esp32c6-idf6.1-0.1.0
-      ARTIFACT_NAME: esp32c6-swift-6.4.1-idf6.1-ubuntu-24.04
+      SWIFT_VERSION: "6.4.4"
+      SDK_ID: swift-6.4.4_esp32c6-idf6.1.1-0.1.2
+      ARTIFACT_NAME: esp32c6-swift-6.4.4-idf6.1.1-ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -99,11 +99,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/esp
-          key: eim-tools-${{ runner.os }}-${{ runner.arch }}-esp32c6-py314-v0.20.1-idf6.1-v1
+          key: eim-tools-${{ runner.os }}-${{ runner.arch }}-esp32c6-py314-v0.20.1-idf6.1.1-v1
           restore-keys: |
-            eim-tools-${{ runner.os }}-${{ runner.arch }}-esp32c6-py314-v0.20.1-idf6.1-
+            eim-tools-${{ runner.os }}-${{ runner.arch }}-esp32c6-py314-v0.20.1-idf6.1.1-
 
-      - name: Install ESP-IDF v6.1
+      - name: Install ESP-IDF v6.1.1
         shell: bash
         env:
           SDKROOT: ${{ steps.macos-sdk.outputs.path }}
@@ -117,7 +117,7 @@ jobs:
           unzip -q -o "$RUNNER_TEMP/eim.zip" -d "$RUNNER_TEMP/eim"
           chmod +x "$RUNNER_TEMP/eim/eim"
           "$RUNNER_TEMP/eim/eim" install \
-            -i v6.1 \
+            -i v6.1.1 \
             -t "$IDF_TARGET" \
             -p "$RUNNER_TEMP/esp/idf" \
             --tool-install-folder-name /tmp/esp \
@@ -130,7 +130,7 @@ jobs:
             --do-not-track true \
             -n true \
             -r true
-          ACTIVATE="$HOME/.espressif/tools/activate_idf_v6.1.sh"
+          ACTIVATE="$HOME/.espressif/tools/activate_idf_v6.1.1.sh"
           ENV_OUT="$("$ACTIVATE" -e)"
           IDF_PATH="$(printf '%s\n' "$ENV_OUT" | sed -n 's/^IDF_PATH=//p')"
           IDF_PATH_LINE="$(printf '%s\n' "$ENV_OUT" | sed -n 's/^PATH=//p')"
@@ -151,12 +151,12 @@ jobs:
 
       - name: Header/module coverage probe
         run: |
-          sdk/esp-sdk check-headers --sdk-id "$SDK_ID"
+          sdk/swift-esp check-headers --sdk-id "$SDK_ID"
 
       - name: Smoke-test cross-compilation (package)
         run: |
           "$(command -v swift)" build -c release --swift-sdk "$SDK_ID" --build-system native
-          test -f .build/riscv32-none-none-eabi/release/Modules/ESPBindings.swiftmodule
+          test -f .build/riscv32-none-none-eabi/release/Modules/ESPStorage.swiftmodule
 
       - name: Smoke-test cross-compilation (consumer app)
         run: |
@@ -172,13 +172,13 @@ jobs:
               targets: [
                   .target(name: "App", dependencies: [
                       .product(name: "ESPCore", package: "swift-esp"),
-                      .product(name: "ESPBindings", package: "swift-esp"),
+                      .product(name: "ESPStorage", package: "swift-esp"),
                   ], path: "Source/App")
               ]
           )
           EOF
           cat > Source/App/App.swift <<'EOF'
-          import ESPBindings
+          import ESPStorage
           import ESPCore
 
           @_cdecl("app_main")
@@ -202,9 +202,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.ccache
-          key: ccache-${{ runner.os }}-${{ runner.arch }}-esp32c6-idf6.1-${{ github.sha }}
+          key: ccache-${{ runner.os }}-${{ runner.arch }}-esp32c6-idf6.1.1-${{ github.sha }}
           restore-keys: |
-            ccache-${{ runner.os }}-${{ runner.arch }}-esp32c6-idf6.1-
+            ccache-${{ runner.os }}-${{ runner.arch }}-esp32c6-idf6.1.1-
 
       - name: Build blink example
         run: |
@@ -253,7 +253,7 @@ jobs:
       - name: Download Ubuntu-built SDK bundles
         uses: actions/download-artifact@v4
         with:
-          pattern: "*-swift-6.4.1-idf6.1-ubuntu-24.04"
+          pattern: "*-swift-6.4.4-idf6.1.1-ubuntu-24.04"
           path: sdk/build
           merge-multiple: true
 

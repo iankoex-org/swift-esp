@@ -1,15 +1,28 @@
 import Foundation
 
 public enum HeaderCheck {
-    public static let defaultSDKID = "swift-6.4.1_esp32c6-idf6.1-0.1.0"
-
     public static func run(sdkID: String?, repoPath: String?) async throws {
         let environment = EnvironmentResolver.environment()
-        let sdk = sdkID ?? environment["SWIFT_ESP_SDK_ID"] ?? defaultSDKID
         let repo = ((repoPath ?? FileOps.currentDirectory()) as NSString).expandingTildeInPath
 
         guard FileOps.exists(FileOps.join(repo, "Package.swift")) else {
             throw ToolError("error: no Package.swift at \(repo)")
+        }
+
+        let executable: String
+        if let swift = ExecutableLookup.path(named: "swift") {
+            executable = swift
+        } else {
+            executable = "/usr/bin/env"
+        }
+        let sdk: String
+        if let explicit = sdkID ?? environment["SWIFT_ESP_SDK_ID"], !explicit.isEmpty {
+            sdk = explicit
+        } else {
+            sdk = try await installedSDKID(
+                swiftExecutable: executable,
+                target: environment["IDF_TARGET"] ?? "esp32c6"
+            )
         }
 
         let temporary = FileOps.join(
@@ -32,11 +45,7 @@ public enum HeaderCheck {
             "--swift-sdk", sdk,
             "--build-system", "native",
         ]
-        let executable: String
-        if let swift = ExecutableLookup.path(named: "swift") {
-            executable = swift
-        } else {
-            executable = "/usr/bin/env"
+        if executable.hasSuffix("/env") {
             arguments.insert("swift", at: 0)
         }
 
@@ -71,5 +80,27 @@ public enum HeaderCheck {
             throw ToolError("header probe failed with status \(result.status)")
         }
         print("header probe: OK")
+    }
+
+    /// Finds the installed Swift SDK bundle for the current toolchain/target.
+    static func installedSDKID(swiftExecutable: String, target: String) async throws -> String {
+        let args =
+            swiftExecutable.hasSuffix("/env")
+            ? ["swift", "sdk", "list"]
+            : ["sdk", "list"]
+        let list = try await ProcessRunner.run(swiftExecutable, args)
+        let ids = list.stdout.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { $0.hasPrefix("swift-") && $0.contains("_\(target)-idf") }
+            .sorted()
+        guard let id = ids.last else {
+            throw ToolError(
+                """
+                error: no installed swift-esp SDK bundle for target '\(target)'.
+                       Install one with: swift sdk install sdk/build/swift-*_\(target)-idf*.tar.gz
+                """
+            )
+        }
+        return id
     }
 }

@@ -36,8 +36,63 @@ public enum Versions {
         return components.count == 2 ? version + ".0" : version
     }
 
-    /// ESP-IDF version as `major.minor`, from `version.txt`, `version.cmake`,
-    /// or `git describe` (EIM checkouts have no version.txt).
+    /// Bundle/release revision from `sdk/VERSION` (single source of truth),
+    /// overridable with `SWIFT_ESP_BUNDLE_REVISION`.
+    public static func toolingRevision() -> String {
+        if let override = ProcessInfo.processInfo.environment["SWIFT_ESP_BUNDLE_REVISION"],
+            !override.isEmpty
+        {
+            return override
+        }
+
+        if let root = repositoryRoot() {
+            let path = FileOps.join(root, "sdk/VERSION")
+            if let text = try? String(contentsOfFile: path, encoding: .utf8) {
+                let version = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !version.isEmpty { return version }
+            }
+        }
+        return "0.0.0-dev"
+    }
+
+    /// Default build output directory: `<repo>/sdk/build` when running from a
+    /// checkout, otherwise `./sdk/build`.
+    public static func defaultBuildDirectory() -> String {
+        if let root = repositoryRoot() {
+            return FileOps.join(root, "sdk/build")
+        }
+        return FileOps.absolute("sdk/build")
+    }
+
+    /// Locates the swift-esp repository root from the environment, working
+    /// directory, or compiled source path.
+    public static func repositoryRoot() -> String? {
+        if let root = ProcessInfo.processInfo.environment["SWIFT_ESP_REPO_ROOT"],
+            !root.isEmpty, FileOps.exists(FileOps.join(root, "sdk/VERSION"))
+        {
+            return root
+        }
+        var roots: [String] = []
+        var current = FileOps.currentDirectory()
+        while true {
+            roots.append(current)
+            let parent = (current as NSString).deletingLastPathComponent
+            if parent.isEmpty || parent == current { break }
+            current = parent
+        }
+        let sourceRoot =
+            ((FileOps.join(#filePath, "../../../../..") as NSString)
+                .standardizingPath)
+        roots.append(sourceRoot)
+
+        for root in roots where FileOps.exists(FileOps.join(root, "sdk/VERSION")) {
+            return root
+        }
+        return nil
+    }
+
+    /// ESP-IDF version as `major.minor[.patch]`, from `version.txt`,
+    /// `version.cmake`, or `git describe` (EIM checkouts have no version.txt).
     public static func idfVersion(idfPath: String) async -> String? {
         let versionFile = FileOps.join(idfPath, "version.txt")
         if let text = try? String(contentsOfFile: versionFile, encoding: .utf8) {
@@ -50,7 +105,11 @@ public enum Versions {
         if let text = try? String(contentsOfFile: cmakeFile, encoding: .utf8) {
             let major = text.firstMatch(of: /set\(IDF_VERSION_MAJOR[ \t]+([0-9]+)\)/).map { String($0.1) }
             let minor = text.firstMatch(of: /set\(IDF_VERSION_MINOR[ \t]+([0-9]+)\)/).map { String($0.1) }
-            if let major, let minor { return "\(major).\(minor)" }
+            let patch = text.firstMatch(of: /set\(IDF_VERSION_PATCH[ \t]+([0-9]+)\)/).map { String($0.1) }
+            if let major, let minor {
+                if let patch { return "\(major).\(minor).\(patch)" }
+                return "\(major).\(minor)"
+            }
         }
 
         guard

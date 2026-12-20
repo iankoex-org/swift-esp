@@ -151,8 +151,10 @@ public enum IncludeCollector {
         // Vendor every component's standard public header dirs, so new APIs
         // are available without regenerating the bundle.
         let componentsRoot = FileOps.join(idfPath, "components")
+        // Components that never apply to the RISC-V targets swift-esp supports.
         let hostOnly: Set<String> = [
             "linux", "windows", "host", "darwin", "test", "test_apps", "examples",
+            "xtensa",
         ]
         if FileOps.isDirectory(componentsRoot) {
             for component in (try? FileOps.contents(of: componentsRoot)) ?? [] where !hostOnly.contains(component) {

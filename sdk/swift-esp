@@ -1,11 +1,12 @@
 #!/bin/sh
-# Launcher for the host-only Swift tooling in sdk/tooling/.
+# Launcher for the swift-esp host tooling in sdk/tooling/.
 #
 # The tooling builds for the host (never for the ESP target) and is kept out
 # of the root package so it does not enter application dependency graphs.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
-cd "$ROOT"
+export SWIFT_ESP_REPO_ROOT="$ROOT"
+
 # SwiftPM derives its toolchain bin dir from argv[0] relative to cwd. A
 # PATH-invoked "swift" plus --package-path can therefore look for
 # <package>/swiftc. Resolve both absolutely and pin the bin dir.
@@ -23,4 +24,17 @@ if [ -z "$SWIFTC_BIN" ]; then
 fi
 SWIFTPM_CUSTOM_BIN_DIR=$(dirname "$SWIFTC_BIN")
 export SWIFTPM_CUSTOM_BIN_DIR
-exec "$SWIFT_BIN" run --package-path "$ROOT/sdk/tooling" -c release --build-system native esp-sdk "$@"
+
+BIN="$ROOT/sdk/tooling/.build/release/swift-esp"
+NEEDS_BUILD=0
+if [ ! -x "$BIN" ]; then
+  NEEDS_BUILD=1
+elif [ -n "$(find "$ROOT/sdk/tooling/Sources" "$ROOT/sdk/tooling/Package.swift" \
+    -newer "$BIN" -print -quit 2>/dev/null)" ]; then
+  NEEDS_BUILD=1
+fi
+if [ "$NEEDS_BUILD" = 1 ]; then
+  "$SWIFT_BIN" build --package-path "$ROOT/sdk/tooling" -c release \
+    --build-system native --product swift-esp >&2
+fi
+exec "$BIN" "$@"

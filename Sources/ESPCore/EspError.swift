@@ -1,15 +1,12 @@
 //
 //  EspError.swift
-//  ESPBindings
-//
-//  Hand-maintained; formerly emitted by the build-time generator.
+//  ESPCore
 //
 
 import CESPIDF
 import CESPShims
 
-/// Error thrown by generated ESP-IDF wrappers when an `esp_err_t` call
-/// does not return `ESP_OK`.
+/// An ESP-IDF error code thrown when an `esp_err_t` call fails.
 public struct EspError: Error, Sendable {
     /// The raw `esp_err_t` value (`Int32` in ESP-IDF v6).
     public let code: Int32
@@ -30,25 +27,9 @@ public struct EspError: Error, Sendable {
     /// Returns true when this code is `ESP_OK`.
     public var isOK: Bool { code == 0 }
 
-    /// Human-readable name for well-known codes.
+    /// Human-readable name from ESP-IDF's authoritative error table.
     public var name: String {
-        switch code {
-            case 0: return "ESP_OK"
-            case 1: return "ESP_FAIL"
-            case 0x101: return "ESP_ERR_NO_MEM"
-            case 0x102: return "ESP_ERR_INVALID_ARG"
-            case 0x103: return "ESP_ERR_INVALID_STATE"
-            case 0x105: return "ESP_ERR_NOT_FOUND"
-            case 0x107: return "ESP_ERR_TIMEOUT"
-            case 0x201: return "ESP_ERR_NVS_NOT_INITIALIZED"
-            case 0x202: return "ESP_ERR_NVS_NOT_FOUND"
-            case 0x203: return "ESP_ERR_NVS_TYPE_MISMATCH"
-            case 0x204: return "ESP_ERR_NVS_READ_ONLY"
-            case 0x205: return "ESP_ERR_NVS_NOT_ENOUGH_SPACE"
-            case 0x206: return "ESP_ERR_NVS_INVALID_NAME"
-            case 0x207: return "ESP_ERR_NVS_INVALID_HANDLE"
-            default: return "ESP_ERR_0x" + String(code, radix: 16)
-        }
+        String(cString: esp_err_to_name(code))
     }
 }
 

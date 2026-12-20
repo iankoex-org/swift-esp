@@ -1,12 +1,12 @@
 // Umbrella header for CESPIDF — raw C bindings over ESP-IDF via the ClangImporter.
 //
-// The headers are vendored into the Swift SDK bundle by `sdk/esp-sdk bundle`
+// The headers are vendored into the Swift SDK bundle by `sdk/swift-esp bundle`
 // (see IncludeCollector.swift for the component list). Add the headers for the
 // IDF components your app uses here; the importer turns them into Swift types
 // automatically.
 //
 // NOTE: keep this list to components whose headers resolve with the include
-// set collected from an app entry-point build (`sdk/esp-sdk includes`).
+// set collected from an app entry-point build (`sdk/swift-esp includes`).
 // Wi-Fi is exposed by CESPWiFi: esp_wifi.h pulls wpa_supplicant internals and
 // is kept out of the core umbrella.
 
@@ -16,6 +16,7 @@
 #include "esp_log.h"
 #include "nvs_flash.h"
 #include "nvs.h"
+#include "esp_partition.h"
 
 // Core runtime and FreeRTOS.
 #include "esp_err.h"
@@ -30,7 +31,7 @@
 #include "freertos/semphr.h"
 
 // Peripheral drivers. These headers are vendored into the SDK bundle by
-// `sdk/esp-sdk bundle` from the esp_driver_*/esp_hal_* components.
+// `sdk/swift-esp bundle` from the esp_driver_*/esp_hal_* components.
 #include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "driver/i2c_master.h"

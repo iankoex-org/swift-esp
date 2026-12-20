@@ -42,7 +42,7 @@ public enum EIM {
             throw ToolError(
                 """
                 error: EIM configuration not found: \(path)
-                       install ESP-IDF with: eim install -i v6.1 -t esp32c6
+                       install ESP-IDF with: eim install -i v6.1.1 -t esp32c6
                        or pass --idf-path /path/to/esp-idf
                 """
             )
@@ -76,7 +76,7 @@ public enum EIM {
 
         guard !installations.isEmpty else {
             throw ToolError(
-                "error: no EIM-managed ESP-IDF installation found; run: eim install -i v6.1 -t esp32c6"
+                "error: no EIM-managed ESP-IDF installation found; run: eim install -i v6.1.1 -t esp32c6"
             )
         }
         return installations
