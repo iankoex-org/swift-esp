@@ -9,16 +9,15 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Install Swift toolchain (Linux)
+    # Swift 6.4.4 is preinstalled in /opt/swift by the swift-esp-idf machine image.
+    - name: Use preinstalled Swift toolchain
       shell: bash
       run: |
-        curl -fLo swift.tar.gz "https://download.swift.org/swift-${SWIFT_VERSION}-release/ubuntu2404/swift-${SWIFT_VERSION}-RELEASE/swift-${SWIFT_VERSION}-RELEASE-ubuntu24.04.tar.gz"
-        sudo mkdir -p /opt/swift
-        sudo tar -xzf swift.tar.gz -C /opt/swift --strip-components=2
         echo "/opt/swift/bin" >> "$GITHUB_PATH"
         # SwiftPM derives its toolchain bin dir from argv[0]; pin it so
         # `--package-path` (which changes cwd) cannot resolve <pkg>/swiftc.
         echo "SWIFTPM_CUSTOM_BIN_DIR=/opt/swift/bin" >> "$GITHUB_ENV"
+        /opt/swift/bin/swift --version
 
     - name: Configure ccache
       shell: bash
@@ -37,47 +36,12 @@ runs:
         restore-keys: |
           ccache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-idf6.1.1-
 
-    # The EIM installer checks installed tool versions and reuses matching
-    # toolchains, so caching /tmp/esp skips the download and decompression of
-    # the large GCC and clang archives.
-    - name: Cache ESP-IDF tools
-      uses: actions/cache@v4
-      with:
-        path: /tmp/esp
-        key: eim-tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-py312-v0.20.1-idf6.1.1-v1
-        restore-keys: |
-          eim-tools-${{ runner.os }}-${{ runner.arch }}-${{ inputs.target }}-py312-v0.20.1-idf6.1.1-
-
-    # The official install action does not expose EIM's --idf-tools or
-    # --idf-features flags. Invoke EIM directly so CI installs only the
-    # toolchain and features this repository actually uses.
-    - name: Install ESP-IDF v6.1.1
+    # ESP-IDF v6.1.1, its tools (/opt/esp/tools) and the apt packages are
+    # preinstalled by the swift-esp-idf machine image. Export its environment.
+    - name: Activate ESP-IDF v6.1.1
       shell: bash
       run: |
         set -euo pipefail
-        sudo apt-get update
-        sudo apt-get install -y git cmake ninja-build wget flex bison gperf ccache \
-          libgcrypt20 libglib2.0-0 libpixman-1-0 libsdl2-2.0-0 libslirp0 \
-          libffi-dev libssl-dev dfu-util libusb-1.0-0 python3 python3-pip \
-          python3-setuptools python3-wheel xz-utils unzip python3-venv
-        curl -fsSL "https://github.com/espressif/idf-im-ui/releases/download/v0.20.1/eim-cli-linux-x64.zip" \
-          -o "$RUNNER_TEMP/eim.zip"
-        unzip -q -o "$RUNNER_TEMP/eim.zip" -d "$RUNNER_TEMP/eim"
-        chmod +x "$RUNNER_TEMP/eim/eim"
-        "$RUNNER_TEMP/eim/eim" install \
-          -i v6.1.1 \
-          -t "$IDF_TARGET" \
-          -p "$RUNNER_TEMP/esp/idf" \
-          --tool-install-folder-name /tmp/esp \
-          --activation-script-path-override "$HOME/.espressif/tools" \
-          --esp-idf-json-path "$HOME/.espressif/tools" \
-          --idf-tools riscv32-esp-elf,esp-rom-elfs \
-          --idf-features core \
-          --cleanup true \
-          --skip-components-download true \
-          --do-not-track true \
-          -n true \
-          -r true
         ACTIVATE="$HOME/.espressif/tools/activate_idf_v6.1.1.sh"
         ENV_OUT="$("$ACTIVATE" -e)"
         IDF_PATH="$(printf '%s\n' "$ENV_OUT" | sed -n 's/^IDF_PATH=//p')"
