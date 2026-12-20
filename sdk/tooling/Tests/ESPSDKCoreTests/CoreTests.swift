@@ -207,7 +207,7 @@ struct TemplateTests {
             Templates.swiftSDKJSON(triple: flags.triple),
             Templates.toolsetJSON(flags: flags),
             Templates.artifactInfoJSON(
-                name: "swift-6.4.4_esp32c6-idf6.1.1-0.1.3",
+                name: "swift-6.4.4_esp32c6-idf6.1.1-0.1.4",
                 supportedTriples: Templates.supportedHostTriples,
                 version: "0.1.0"
             ),
@@ -216,7 +216,7 @@ struct TemplateTests {
                 idfVersion: "6.1.1",
                 target: "esp32c6",
                 triple: "riscv32-none-none-eabi",
-                revision: "0.1.3"
+                revision: "0.1.4"
             ),
         ]
         for document in documents {

@@ -95,9 +95,9 @@ Download the target bundle from the
 [Releases](https://github.com/iankoex-org/swift-esp/releases) page:
 
 ```sh
-# Tags are plain SwiftPM versions; 0.1.3 is the current release.
-curl -LO "https://github.com/iankoex-org/swift-esp/releases/download/0.1.3/swift-6.4.4_esp32c6-idf6.1.1-0.1.3.tar.gz"
-swift sdk install ./swift-6.4.4_esp32c6-idf6.1.1-0.1.3.tar.gz
+# Tags are plain SwiftPM versions; 0.1.4 is the current release.
+curl -LO "https://github.com/iankoex-org/swift-esp/releases/download/0.1.4/swift-6.4.4_esp32c6-idf6.1.1-0.1.4.tar.gz"
+swift sdk install ./swift-6.4.4_esp32c6-idf6.1.1-0.1.4.tar.gz
 swift sdk list
 ```
 
@@ -167,7 +167,7 @@ let package = Package(
         .library(name: "App", type: .static, targets: ["App"]),
     ],
     dependencies: [
-        .package(name: "swift-esp", url: "https://github.com/iankoex-org/swift-esp.git", from: "0.1.3"),
+        .package(name: "swift-esp", url: "https://github.com/iankoex-org/swift-esp.git", from: "0.1.4"),
     ],
     targets: [
         .target(name: "App", dependencies: [
@@ -177,7 +177,7 @@ let package = Package(
 )
 ```
 
-The template and the example above require the `0.1.3` release. The library
+The template and the example above require the `0.1.4` release. The library
 must be static; its name determines the archive (`libApp.a`). Add `ESP*`
 products for the peripherals used; see [Modules](#8-modules).
 
@@ -364,11 +364,11 @@ app-specific C++, add a C++ target to the app package next to the Swift target.
 Download and install the bundle for the target:
 
 ```sh
-curl -LO "https://github.com/iankoex-org/swift-esp/releases/download/0.1.3/swift-6.4.4_esp32c3-idf6.1.1-0.1.3.tar.gz"
-swift sdk install ./swift-6.4.4_esp32c3-idf6.1.1-0.1.3.tar.gz
+curl -LO "https://github.com/iankoex-org/swift-esp/releases/download/0.1.4/swift-6.4.4_esp32c3-idf6.1.1-0.1.4.tar.gz"
+swift sdk install ./swift-6.4.4_esp32c3-idf6.1.1-0.1.4.tar.gz
 ```
 
-Set `.sourcekit-lsp/config.json` to `swift-6.4.4_esp32c3-idf6.1.1-0.1.3`, then run
+Set `.sourcekit-lsp/config.json` to `swift-6.4.4_esp32c3-idf6.1.1-0.1.4`, then run
 `eim run 'idf.py set-target esp32c3' v6.1.1` (or the same command inside
 `eim shell v6.1.1`). The CMake integration discovers the installed bundle for
 the selected Swift toolchain and target.
@@ -390,13 +390,13 @@ eim run 'idf.py build flash monitor' v6.1.1
 ```
 
 `Ctrl+]` exits the monitor. A standalone
-`swift build -c release --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.3 --build-system native`
+`swift build -c release --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.4 --build-system native`
 only builds the static library.
 
 ## 14. Editors
 
 `.sourcekit-lsp/config.json` selects the installed SDK ID. This template uses
-`swift-6.4.4_esp32c6-idf6.1.1-0.1.3`; change it for another target. SourceKit-LSP clients
+`swift-6.4.4_esp32c6-idf6.1.1-0.1.4`; change it for another target. SourceKit-LSP clients
 (VS Code, Neovim) type-check, index and hover against that target.
 
 Xcode can open the package for editing and navigation only. It builds for My
@@ -454,8 +454,8 @@ reports component-validation warnings.
 Install a newer bundle by removing the old one first:
 
 ```sh
-swift sdk remove swift-6.4.4_esp32c6-idf6.1.1-0.1.3
-swift sdk install ./swift-6.4.4_esp32c6-idf6.1.1-0.1.3.tar.gz
+swift sdk remove swift-6.4.4_esp32c6-idf6.1.1-0.1.4
+swift sdk install ./swift-6.4.4_esp32c6-idf6.1.1-0.1.4.tar.gz
 eim run 'idf.py reconfigure' v6.1.1
 ```
 

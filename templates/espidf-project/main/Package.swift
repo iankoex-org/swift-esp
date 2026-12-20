@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "App", type: .static, targets: ["App"])
     ],
     dependencies: [
-        .package(name: "swift-esp", url: "https://github.com/iankoex-org/swift-esp.git", from: "0.1.3")
+        .package(name: "swift-esp", url: "https://github.com/iankoex-org/swift-esp.git", from: "0.1.4")
     ],
     targets: [
         .target(

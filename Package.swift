@@ -8,7 +8,7 @@
 // own the natural ESP* names for applications; the remaining raw re-export
 // modules are legacy/internal, and ESPIDF is the optional raw escape hatch.
 //
-// Build: swift build -c release --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.3 --build-system native
+// Build: swift build -c release --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.4 --build-system native
 // (see sdk/ and README.md for the Swift SDK bundle setup)
 
 import PackageDescription
