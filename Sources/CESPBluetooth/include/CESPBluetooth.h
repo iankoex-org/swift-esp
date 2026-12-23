@@ -44,6 +44,44 @@ static inline esp_err_t shim_ble_set_device_name_bytes(const uint8_t *name, size
     return esp_ble_gap_set_device_name(buffer);
 }
 
+// ---- Extended / periodic advertising helpers --------------------------
+
+// Creates a static random address and assigns it to the extended
+// advertising instance. Wraps esp_ble_gap_addr_create_static, whose
+// esp_bd_addr_t array parameter is awkward to pass from Swift.
+static inline esp_err_t shim_ble_gap_ext_adv_create_and_set_random_address(uint8_t instance) {
+    esp_bd_addr_t rand_addr;
+    esp_err_t err = esp_ble_gap_addr_create_static(rand_addr);
+    if (err != ESP_OK) {
+        return err;
+    }
+    return esp_ble_gap_ext_adv_set_rand_addr(instance, rand_addr);
+}
+
+// Sets raw periodic advertising data with a fixed (instance, data, length)
+// argument order. Hides the CONFIG_BT_BLE_FEAT_PERIODIC_ADV_ENH signature
+// change, which adds an only_update_did parameter.
+static inline esp_err_t shim_ble_gap_config_periodic_adv_data_raw(uint8_t instance,
+                                                                  const uint8_t *data,
+                                                                  uint16_t length) {
+#if (CONFIG_BT_BLE_FEAT_PERIODIC_ADV_ENH)
+    return esp_ble_gap_config_periodic_adv_data_raw(instance, length, data, false);
+#else
+    return esp_ble_gap_config_periodic_adv_data_raw(instance, length, data);
+#endif
+}
+
+// Starts periodic advertising for an instance without ADI fields. Hides the
+// CONFIG_BT_BLE_FEAT_PERIODIC_ADV_ENH signature change, which adds an
+// include_adi parameter.
+static inline esp_err_t shim_ble_gap_periodic_adv_start(uint8_t instance) {
+#if (CONFIG_BT_BLE_FEAT_PERIODIC_ADV_ENH)
+    return esp_ble_gap_periodic_adv_start(instance, false);
+#else
+    return esp_ble_gap_periodic_adv_start(instance);
+#endif
+}
+
 // ---- GATT attribute table builder -------------------------------------
 //
 // Bluedroid deep-copies only the esp_gatts_attr_db_t array; the UUID and value

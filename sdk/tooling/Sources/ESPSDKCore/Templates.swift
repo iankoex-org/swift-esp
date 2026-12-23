@@ -228,6 +228,7 @@ public enum Templates {
                     .product(name: "ESPCore", package: "swift-esp"),
                     .product(name: "ESPStorage", package: "swift-esp"),
                     .product(name: "ESPPeripherals", package: "swift-esp"),
+                    .product(name: "ESPNetwork", package: "swift-esp"),
                 ])
             ]
         )
@@ -253,11 +254,128 @@ public enum Templates {
         import ESPCore
         import ESPStorage
         import ESPPeripherals
+        import ESPNetwork
 
         func probeAddressableLED(_ led: AddressableLED, color: RGBColor) throws {
             try led.setColor(color)
             try led.turnOff()
             led.stop()
+        }
+
+        func probeESPPeripherals(_ existing: AddressableLED) throws {
+            existing.stop()
+            let strip = try AddressableLEDStrip(gpio: 8, pixelCount: 24)
+            let _: Int = strip.pixelCount
+            try strip.setPixel(RGBColor(red: 1, green: 2, blue: 3), at: 0)
+            try strip.setAll(.off)
+            try strip.refresh()
+            try strip.turnOff()
+            strip.stop()
+            let channel: PWMChannel = .channel0
+            let _: [PWMChannel] = PWMChannel.allCases
+            let resolution = PWMResolution.bits13
+            let _: UInt32 = resolution.bits
+            let _: UInt32 = resolution.maximumDuty
+            let pwm = try PWMLED(channel: channel, gpio: 2, frequency: 4_000)
+            let _: UInt32 = pwm.maximumDuty
+            let _: UInt32 = pwm.pwmFrequency
+            try pwm.setDuty(4096)
+            try pwm.setBrightness(0.5)
+            try pwm.startFade(toDuty: 0, milliseconds: 100)
+            try pwm.startFade(toBrightness: 0.0, milliseconds: 100)
+            try pwm.waitForFade(timeoutMilliseconds: 100)
+            try pwm.fade(toDuty: 4096, milliseconds: 100)
+            pwm.stop()
+            let _: TimerCountDirection = .down
+            let alarm = TimerAlarm(count: 1_000_000, reloadCount: 0, autoReload: true)
+            let event = TimerAlarmEvent(countValue: 1, alarmValue: 2)
+            let _: UInt64 = alarm.count
+            let _: UInt64 = event.countValue
+            let timer = try GeneralPurposeTimer(resolutionHz: 1_000_000)
+            timer.onAlarm { _ in }
+            try timer.setAlarm(alarm)
+            try timer.clearAlarm()
+            try timer.enable()
+            try timer.start()
+            try timer.stop()
+            try timer.disable()
+            try timer.setCount(100)
+            let _: UInt64 = try timer.count()
+            timer.close()
+            let tsensor = try TemperatureSensor(minimumCelsius: 10, maximumCelsius: 50)
+            try tsensor.setAbsoluteThreshold(highCelsius: 50, lowCelsius: -10)
+            try tsensor.setDeltaThreshold(increaseCelsius: 1, decreaseCelsius: 1)
+            try tsensor.onThreshold { _ in }
+            try tsensor.enable()
+            let _: Float = try tsensor.celsius()
+            try tsensor.disable()
+            tsensor.stop()
+            let _: TemperatureThresholdCondition = .aboveHighThreshold
+            let _: TemperatureThresholdCondition = .belowLowThreshold
+            let _: TemperatureThresholdEvent = TemperatureThresholdEvent(celsiusValue: 1, condition: .aboveHighThreshold)
+            let sdm = try SigmaDeltaChannel(gpio: 0)
+            try sdm.setDensity(32)
+            try sdm.startWaveform(samples: [0, 32, -32], intervalMicroseconds: 100)
+            sdm.stopWaveform()
+            sdm.stop()
+            let std = try I2SChannel.standardDuplex(
+                sampleRateHz: 16_000,
+                dataBitWidth: .bits32,
+                slotMode: .stereo,
+                bclkPin: 2,
+                wsPin: 3,
+                dataOutPin: 4,
+                dataInPin: 4,
+                mclkPin: nil,
+                mclkMultiple: .multiple256
+            )
+            let _: Bool = std.hasTransmitter
+            let _: Bool = std.hasReceiver
+            let _: Int = try std.preload([0x12, 0x34])
+            try std.enableTransmit()
+            let _: Int = try std.write([0x12, 0x34], timeoutMilliseconds: 100)
+            try std.disableTransmit()
+            try std.enableReceive()
+            let _: [UInt8] = try std.read(maxLength: 4, timeoutMilliseconds: 100)
+            try std.disableReceive()
+            std.close()
+            let tdm = try I2SChannel.tdmDuplex(
+                sampleRateHz: 16_000,
+                dataBitWidth: .bits32,
+                slotMode: .stereo,
+                slots: [0, 1, 2, 3],
+                bclkPin: 2,
+                wsPin: 3,
+                dataOutPin: 4,
+                dataInPin: 4,
+                mclkMultiple: .multiple512
+            )
+            tdm.close()
+            let pdm = try I2SChannel.pdmTransmitter(
+                sampleRateHz: 16_000,
+                clockPin: 2,
+                dataOutPin: 4
+            )
+            pdm.close()
+            let _: I2SDataBitWidth = .bits16
+            let _: I2SSlotMode = .mono
+            let _: I2SMCLKMultiple = .multiple512
+            let uart = try UART(
+                port: .zero,
+                configuration: UARTConfiguration(baudRate: 115_200),
+                receiveBufferSize: 2_048,
+                transmitBufferSize: 0
+            )
+            let _: UARTPort = uart.port
+            let _: [UARTPort] = UARTPort.allCases
+            try uart.setPins(tx: 2, rx: 3, rts: nil, cts: nil)
+            let _: Int = try uart.write([0x61])
+            let _: [UInt8] = try uart.read(maxLength: 4, timeoutMilliseconds: 10)
+            let session: UARTVFSSession = try uart.openVFSSession()
+            let _: Bool = try session.waitForReadable(timeoutMilliseconds: 10)
+            let _: UInt8 = try session.readByte()
+            session.close()
+            uart.stop()
         }
 
         func probeWirelessScanner(_ scanner: WirelessScanner) throws(EspError) -> [WirelessAccessPoint] {
@@ -270,6 +388,186 @@ public enum Templates {
                 let _: String = accessPoint.authenticationMode.name
             }
             return accessPoints
+        }
+
+        func probeWirelessHotspot() throws(EspError) {
+            let hotspot = try WirelessHotspot(ssid: "Probe", password: "probe-password")
+            hotspot.onEvent { event in
+                switch event {
+                case .clientConnected(let client):
+                    let _: String = client.address
+                    let _: Int = client.associationID
+                case .clientDisconnected(let client, let reason):
+                    let _: String = client.address
+                    let _: Int = client.associationID
+                    let _: Int = reason
+                }
+            }
+            try hotspot.start()
+            let _: Bool = hotspot.isRunning
+            let _: String = hotspot.ssid
+            let _: UInt8 = hotspot.channel
+            let _: WirelessHotspotSecurity = hotspot.security
+            hotspot.stop()
+            let _: WirelessHotspotSecurity = .open
+            let _: WirelessHotspotEvent = .clientConnected(
+                WirelessClient(address: "00:00:00:00:00:00", associationID: 1)
+            )
+        }
+
+        func probeStorage() throws {
+            try Nvs.erase()
+            try Nvs.erasePartition("nvs")
+            let statistics: NvsStatistics = try Nvs.statistics()
+            let _: Int = statistics.usedEntries
+            let _: Int = statistics.freeEntries
+            let _: Int = statistics.availableEntries
+            let _: Int = statistics.totalEntries
+            let _: Int = statistics.namespaceCount
+            let _: [NvsEntryInfo] = try Nvs.entries(namespace: "storage", type: .any)
+            let _: NvsValueType = .string
+            let _: String = NvsValueType.uint32.name
+            var handle = try Nvs.open("storage", readOnly: true)
+            let _: String? = try handle.string("key")
+            let _: Int32? = try handle.int32("key")
+            let _: Int8? = try handle.int8("key")
+            let _: UInt8? = try handle.uint8("key")
+            let _: Int16? = try handle.int16("key")
+            let _: UInt16? = try handle.uint16("key")
+            let _: UInt32? = try handle.uint32("key")
+            let _: Int64? = try handle.int64("key")
+            let _: [UInt8]? = try handle.blob("key")
+            try handle.set("key", to: "value")
+            try handle.set("key", to: Int32(1))
+            try handle.set("key", to: Int8(1))
+            try handle.set("key", to: UInt8(1))
+            try handle.set("key", to: Int16(1))
+            try handle.set("key", to: UInt16(1))
+            try handle.set("key", to: UInt32(1))
+            try handle.set("key", to: Int64(1))
+            try handle.set("key", to: UInt64(1))
+            try handle.set("key", blob: [1, 2, 3])
+            try handle.erase("key")
+            try handle.commit()
+            let _: [EspPartitionInfo] = try EspPartition.findAll(type: .data)
+            let _: EspPartitionInfo? = try EspPartition.findFirst(type: .data, subtype: .nvs, label: nil)
+            let _: UInt32 = EspPartition.flashSectorSize
+            if let partition = try EspPartition.findFirst(type: .data, label: "storage") {
+                let _: PartitionType = partition.type
+                let _: PartitionSubtype = partition.subtype
+                let _: UInt32 = partition.eraseSize
+                let _: [UInt8] = try partition.read(offset: 0, length: 4)
+                try partition.write(offset: 0, bytes: [1, 2])
+                try partition.eraseRange(offset: 0, length: Int(partition.eraseSize))
+                try partition.eraseAll()
+                let mapping = try partition.mapReadOnly()
+                let _: Int = mapping.count
+                let _: UInt32 = mapping.baseAddress
+                let _: [UInt8] = mapping.read(length: 4)
+                let _: [UInt8] = mapping.read(offset: 0, length: 4)
+                let _: PartitionType = .unknown
+                let _: PartitionSubtype = .unknown
+                let _: () -> Never = ESP.restart
+            }
+            let _: () -> Never = restartChip
+
+            let _: FileSystemKind = .spiffs
+            let _: FileSystemKind = .littlefs
+            let _: FileSystemKind = .fat
+            let filesystem = try FileSystem.mount(
+                .spiffs, at: "/spiffs", partition: "storage",
+                formatIfMountFailed: true, maxOpenFiles: 5
+            )
+            let info: FileSystemInfo = try filesystem.info()
+            let _: Int = info.totalBytes
+            let _: Int = info.usedBytes
+            let _: Int = info.freeBytes
+            try filesystem.check()
+            let _: Bool = filesystem.exists("hello.txt")
+            try filesystem.write("Hello World!", to: "hello.txt")
+            try filesystem.write([1, 2, 3], to: "hello.txt", append: true)
+            let _: [UInt8] = try filesystem.readBytes("hello.txt")
+            let _: String = try filesystem.readString("hello.txt")
+            let _: String = try filesystem.readLine("hello.txt")
+            let metadata: FileMetadata = try filesystem.metadata(of: "hello.txt")
+            let _: Int = metadata.size
+            let _: Bool = metadata.isDirectory
+            let _: Int64 = metadata.modified.unixSeconds
+            let _: String = metadata.modified.date
+            let _: String = metadata.modified.text
+            try filesystem.rename("hello.txt", to: "foo.txt")
+            try filesystem.createDirectory("dir")
+            let entries: [DirectoryEntry] = try filesystem.entries()
+            let _: String = entries.first?.name ?? ""
+            let _: Bool = entries.first?.isDirectory ?? false
+            try filesystem.synchronize("foo.txt")
+            let _: String = try filesystem.md5(of: "foo.txt")
+            try filesystem.remove("foo.txt")
+            try filesystem.unmount()
+
+            let littlefs = try FileSystem.mount(
+                .littlefs, at: "/littlefs", partition: "storage",
+                formatIfMountFailed: true, readOnly: false, maxOpenFiles: 5
+            )
+            try littlefs.unmount()
+
+            let fatReadOnly = try FileSystem.mount(
+                .fat, at: "/spiflash", partition: "storage",
+                formatIfMountFailed: false, readOnly: true, maxOpenFiles: 4
+            )
+            try fatReadOnly.unmount()
+
+            let fatReadWrite = try FileSystem.mount(
+                .fat, at: "/fat", formatIfMountFailed: true, maxOpenFiles: 4
+            )
+            try fatReadWrite.unmount()
+
+            let stack = try WearLevelledBlockDevice(partition: "storage")
+            let _: BlockDeviceGeometry = stack.partitionGeometry
+            let _: BlockDeviceGeometry = stack.geometry
+            let _: UInt64 = stack.geometry.diskSize
+            let _: UInt32 = stack.geometry.eraseSize
+            let mounted = try stack.mountFat(
+                at: "/spiflash", formatIfMountFailed: true, maxOpenFiles: 4
+            )
+            try mounted.unmount()
+            try stack.release()
+        }
+
+        func probeNetwork() throws(EspError) {
+            let address = IPv4Address("192.168.4.1")!
+            let _: [UInt8] = address.octets
+            let _: String = address.text
+            let _ = IPv4Address(octets: [192, 168, 4, 1])
+            let _: HTTPMethod = .get
+            let hotspot = try WirelessHotspot(ssid: "Probe", password: "probe-password")
+            let _: IPv4Address? = hotspot.ipv4Address
+            let server = try HTTPServer(port: 80, maxOpenSockets: 7, purgeLeastRecentlyUsed: true)
+            try server.start()
+            try server.register(uri: "/", method: .get) { request, response throws(EspError) in
+                let _: HTTPMethod = request.method
+                let _: String = request.uri
+                let _: Int = request.contentLength
+                try response.setStatus("303 See Other")
+                try response.setContentType("text/html")
+                try response.setHeader(name: "Location", value: "/")
+                try response.send("ok")
+            }
+            try server.registerNotFound { _, response throws(EspError) in
+                try response.send("not found")
+            }
+            server.stop()
+            let dns = try DNSRedirectServer(
+                address: address,
+                port: 53,
+                logger: Logger(label: "probe")
+            )
+            try dns.start()
+            dns.stop()
+            let _: IPv4Address = dns.address
+            let _: UInt16 = dns.port
+            let _: () throws(EspError) -> IPv4Address = { try hotspot.enableDHCPCaptivePortal() }
+            hotspot.stop()
         }
 
         func probeBluetoothPeer(_ peer: BluetoothPeerIdentifier) {
@@ -312,6 +610,249 @@ public enum Templates {
             let advertiser = try BluetoothAdvertiser(advertisement: advertisement)
             try advertiser.start()
             advertiser.stop()
+
+            let beaconAdvertisement = BluetoothAdvertisement(
+                name: "ProbeBeacon",
+                mode: .scannable,
+                rawAdvertisingData: [0x02, 0x01, 0x06],
+                rawScanResponseData: [0x03, 0x09, 0x41, 0x42]
+            )
+            let _: BluetoothAdvertisingMode = beaconAdvertisement.mode
+            let _: [UInt8]? = beaconAdvertisement.rawAdvertisingData
+            let _: [UInt8]? = beaconAdvertisement.rawScanResponseData
+            let beacon = try BluetoothAdvertiser(advertisement: beaconAdvertisement)
+            try beacon.start()
+            beacon.stop()
+            let _: BluetoothAdvertisingMode = .nonConnectable
+
+            let extendedSet = BluetoothExtendedAdvertisingSet(
+                parameters: BluetoothExtendedAdvertisingParameters(
+                    properties: .nonConnectableNonScannable,
+                    intervalMilliseconds: 30,
+                    primaryPHY: .oneM,
+                    secondaryPHY: .twoM,
+                    sid: 0
+                ),
+                advertisingData: [0x02, 0x01, 0x06],
+                periodicParameters: BluetoothPeriodicAdvertisingParameters(
+                    intervalMilliseconds: 80
+                ),
+                periodicData: [0x02, 0x01, 0x06],
+                usesStaticRandomAddress: true
+            )
+            let _: BluetoothAdvertisingPHY = extendedSet.parameters.primaryPHY
+            let _: BluetoothAdvertisingPHY = extendedSet.parameters.secondaryPHY
+            let _: BluetoothExtendedAdvertisingProperties = extendedSet.parameters.properties
+            let _: [UInt8]? = extendedSet.scanResponseData
+            let _: BluetoothPeriodicAdvertisingParameters? = extendedSet.periodicParameters
+            let _: [UInt8]? = extendedSet.periodicData
+            let _: Bool = extendedSet.usesStaticRandomAddress
+            let periodicWithPower = BluetoothPeriodicAdvertisingParameters(
+                intervalMilliseconds: 8,
+                includesTransmitPower: true
+            )
+            let _: Bool = periodicWithPower.includesTransmitPower
+            let _: UInt32 = periodicWithPower.intervalMilliseconds
+            let connectableSet = BluetoothExtendedAdvertisingSet(
+                parameters: BluetoothExtendedAdvertisingParameters(
+                    properties: .connectable,
+                    intervalMilliseconds: 20,
+                    primaryPHY: .oneM,
+                    secondaryPHY: .twoM,
+                    sid: 15
+                ),
+                advertisingData: Array(repeating: 0x00, count: 255),
+                periodicParameters: periodicWithPower,
+                periodicData: [0x02, 0x01, 0x06],
+                usesStaticRandomAddress: false
+            )
+            let scannableSet = BluetoothExtendedAdvertisingSet(
+                parameters: BluetoothExtendedAdvertisingParameters(
+                    properties: .scannable,
+                    intervalMilliseconds: 40,
+                    primaryPHY: .coded,
+                    secondaryPHY: .coded,
+                    sid: 1
+                ),
+                advertisingData: [],
+                scanResponseData: [0x02, 0x01, 0x06]
+            )
+            let legacySet = BluetoothExtendedAdvertisingSet(
+                parameters: BluetoothExtendedAdvertisingParameters(
+                    properties: .legacyConnectable,
+                    intervalMilliseconds: 43,
+                    primaryPHY: .oneM,
+                    secondaryPHY: .oneM,
+                    sid: 2
+                ),
+                advertisingData: [0x02, 0x01, 0x06]
+            )
+            let legacyScannableSet = BluetoothExtendedAdvertisingSet(
+                parameters: BluetoothExtendedAdvertisingParameters(
+                    properties: .legacyScannable,
+                    intervalMilliseconds: 30,
+                    primaryPHY: .oneM,
+                    secondaryPHY: .oneM,
+                    sid: 4
+                ),
+                advertisingData: [0x02, 0x01, 0x06],
+                usesStaticRandomAddress: true
+            )
+            let legacyNonConnectableSet = BluetoothExtendedAdvertisingSet(
+                parameters: BluetoothExtendedAdvertisingParameters(
+                    properties: .legacyNonConnectable,
+                    intervalMilliseconds: 30,
+                    primaryPHY: .oneM,
+                    secondaryPHY: .oneM,
+                    sid: 5
+                ),
+                advertisingData: [0x02, 0x01, 0x06],
+                usesStaticRandomAddress: true
+            )
+            let broadcastSet = BluetoothExtendedAdvertisingSet(
+                parameters: BluetoothExtendedAdvertisingParameters(
+                    properties: .nonConnectableNonScannable,
+                    intervalMilliseconds: 30,
+                    primaryPHY: .coded,
+                    secondaryPHY: .twoM,
+                    sid: 3
+                ),
+                advertisingData: [0x02, 0x01, 0x06]
+            )
+            let _: BluetoothAdvertisingPHY = .oneM
+            let _: BluetoothAdvertisingPHY = .twoM
+            let _: BluetoothAdvertisingPHY = .coded
+            let _: BluetoothExtendedAdvertisingProperties = .nonConnectableNonScannable
+            let _: BluetoothExtendedAdvertisingProperties = .connectable
+            let _: BluetoothExtendedAdvertisingProperties = .scannable
+            let _: BluetoothExtendedAdvertisingProperties = .legacyConnectable
+            let _: BluetoothExtendedAdvertisingProperties = .legacyScannable
+            let _: BluetoothExtendedAdvertisingProperties = .legacyNonConnectable
+            let _: [UInt8] = connectableSet.advertisingData
+            let _: BluetoothExtendedAdvertisingParameters = connectableSet.parameters
+            let _: UInt32 = connectableSet.parameters.intervalMilliseconds
+            let _: UInt8 = connectableSet.parameters.sid
+            let _: Bool = connectableSet.usesStaticRandomAddress
+            let extendedAdvertiser = try BluetoothExtendedAdvertiser(sets: [
+                extendedSet,
+                connectableSet,
+                scannableSet,
+                legacySet,
+                broadcastSet,
+                legacyScannableSet,
+                legacyNonConnectableSet,
+            ])
+            try extendedAdvertiser.start()
+            extendedAdvertiser.stop()
+        }
+
+
+        func probeSystemCore() throws {
+            Logger.setDefaultLevel(.info)
+            Logger.setLevel(.debug, forLabel: "probe")
+            let _: MacAddress? = MacAddress(bytes: [0, 1, 2, 3, 4, 5])
+            if let probeMac = MacAddress(bytes: [0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]) {
+                let _: String = probeMac.hexString
+            }
+            let _: String = String(hexadecimalBytes: [0x00, 0x0A, 0xFF])
+            let _: String = String(hexadecimalValue: 0x1F)
+            let _: String = String(
+                hexadecimalValue: 0x1F, uppercase: true, minimumDigits: 4, prefixed: true
+            )
+            let _: MacAddressKind = .base
+            let _: (MacAddressKind) throws(EspError) -> MacAddress = ESP.macAddress
+            let _: (MacAddress, MacAddressKind) throws(EspError) -> Void = ESP.setMacAddress
+            let _: UInt64 = ESP.microsecondsSinceBoot
+            ESP.dumpTimers()
+            let timer = try ESP.Timer(name: "probe")
+            try timer.startOnce(afterMilliseconds: 1) {}
+            try timer.stop()
+            try timer.startPeriodic(periodMilliseconds: 1000) {}
+            let _: Bool = timer.isActive
+            try timer.restartPeriodic(periodMilliseconds: 1000) {}
+            try timer.restartPeriodic(
+                periodMilliseconds: 1000,
+                firstFireAfterMilliseconds: 1000
+            ) {}
+            try timer.restartOnce(afterMilliseconds: 1000) {}
+            try timer.stop()
+            try timer.delete()
+            let _: () throws(EspError) -> Void = { try ESP.lightSleep(milliseconds: 1) }
+            let _: Int64 = ESP.retainedAcrossDeepSleep
+            ESP.retainedAcrossDeepSleep = 1
+            let _: ESP.WakeupCauses = ESP.wakeupCauses
+            let timerCause: ESP.WakeupCauses = .timer
+            let _: Bool = ESP.wakeupCauses.contains(timerCause)
+            let _: Int64 = ESP.wallClockMicroseconds
+            ESP.flushConsoleOutput()
+            try ESP.enableTimerWakeup(afterMilliseconds: 1)
+            try ESP.enableGpioWakeup(pin: 9, wakesWhenHigh: false)
+            let _: Bool = ESP.isGpioHigh(9)
+            try ESP.enableExternalWakeup(pins: [2, 4])
+            let _: Int? = ESP.externalWakeupPin
+            let _: () throws(EspError) -> Void = { try ESP.lightSleep() }
+            let _: () -> Never = ESP.enterDeepSleep
+            try ESP.configurePowerManagement(
+                ESP.PowerManagementConfiguration(
+                    maximumFrequencyMegahertz: 160,
+                    minimumFrequencyMegahertz: 40,
+                    lightSleepEnabled: true
+                )
+            )
+            let _: ESP.PowerManagementConfiguration? = ESP.powerManagementConfiguration
+            ESP.dumpPowerManagementLocks()
+            let pmLockKind: ESP.PowerManagementLockKind = .noLightSleep
+            let _: ESP.PowerManagementLockKind = .cpuFrequencyMaximum
+            let _: ESP.PowerManagementLockKind = .apbFrequencyMaximum
+            let pmLock = try ESP.PowerManagementLock(kind: pmLockKind, name: "probe")
+            try pmLock.acquire()
+            try pmLock.release()
+            let task = try ESP.Task(name: "probe") {}
+            let _: Bool = task.waitForCompletion(timeoutMilliseconds: 1000)
+            task.join()
+            let _: UInt = task.identifier
+            let _: UInt32 = ESP.currentTaskPriority
+            let _: String = ESP.currentTaskName
+            let _: UInt32 = ESP.currentTaskFreeStackBytes
+            let _: UInt = ESP.currentTaskIdentifier
+            ESP.printAllTaskHeapOverview()
+            ESP.printHeapOverview(for: task)
+            ESP.printAllTaskHeapStatistics()
+            ESP.printHeapStatistics(for: task)
+            let _: UInt32 = ESP.random()
+            let queue = try ESP.MessageQueue(capacity: 2)
+            queue.send(1)
+            let _: Int32? = queue.receive(timeoutMilliseconds: 0)
+            queue.close()
+            let _: () throws(EspError) -> Void = {
+                try ESP.TaskWatchdog.configure(
+                    timeoutMilliseconds: 1000,
+                    idleCoreMask: 1,
+                    triggerPanic: false
+                )
+            }
+            let _: () throws(EspError) -> Void = { try ESP.TaskWatchdog.deinitialize() }
+            let _: () throws(EspError) -> Void = { try ESP.TaskWatchdog.addCurrentTask() }
+            let _: () throws(EspError) -> Void = { try ESP.TaskWatchdog.removeCurrentTask() }
+            let _: () throws(EspError) -> Void = { try ESP.TaskWatchdog.resetCurrentTask() }
+            let _: Bool = ESP.TaskWatchdog.currentTaskIsSubscribed()
+            let user = try ESP.TaskWatchdog.addUser(named: "probe")
+            try user.reset()
+            try user.remove()
+            let base = EventBase("PROBE")
+            let loop = try EventLoop(queueSize: 4)
+            let token = try loop.addHandler(for: base, eventID: 1) { event in
+                let _: String = event.base
+                let _: Int32 = event.id
+                let _: Int32? = event.intValue
+            }
+            try loop.post(base: base, eventID: 1)
+            try loop.post(base: base, eventID: 1, intValue: 7)
+            try loop.run(timeoutMilliseconds: 1)
+            loop.removeHandler(token)
+            loop.destroy()
+            let defaultLoop = try EventLoop.createDefault()
+            defaultLoop.destroy()
         }
 
         // Touch one representative declaration from every public module. If a header
@@ -352,15 +893,26 @@ public enum Templates {
             let _: PeripheralError = .stopped
             let _: (Int) throws -> AddressableLED = { try AddressableLED(gpio: $0) }
             let _: (AddressableLED, RGBColor) throws -> Void = probeAddressableLED
+            let _: (AddressableLED) throws -> Void = probeESPPeripherals
+            let _: (Int, Int) throws -> AddressableLEDStrip = { try AddressableLEDStrip(gpio: $0, pixelCount: $1) }
+            let _: (UInt32, TimerCountDirection) throws(EspError) -> GeneralPurposeTimer = { try GeneralPurposeTimer(resolutionHz: $0, direction: $1) }
+            let _: (Int) throws -> SigmaDeltaChannel = { try SigmaDeltaChannel(gpio: $0) }
+            let _: (Int, Int) throws(EspError) -> TemperatureSensor = { try TemperatureSensor(minimumCelsius: $0, maximumCelsius: $1) }
+            let _: PWMResolution = .bits13
             let _: WirelessAuthenticationMode = .wpa2Personal
             let _: WirelessAuthenticationMode = .unknown
             let _: (WirelessScanner) throws(EspError) -> [WirelessAccessPoint] = probeWirelessScanner
             let _ = WirelessScanner()
+            let _: () throws(EspError) -> Void = probeWirelessHotspot
+            let _ = WirelessHotspot.self
+            let _: () throws(EspError) -> Void = probeNetwork
             let _: BluetoothAdvertisement = BluetoothAdvertisement(name: "Probe")
             let _: GATTCharacteristicProperties = [.write, .writeWithoutResponse, .notify]
             let _: (BluetoothUUID) -> BluetoothUUID? = { BluetoothUUID($0.uuidString) }
             let _: (BluetoothPeripheral) throws(EspError) -> Void = probeBluetoothPeripheral
             let _: (BluetoothAdvertiser) throws(EspError) -> Void = { try $0.start() }
+            let _ = probeSystemCore
+            let _ = probeStorage
         }
 
         """

@@ -3,10 +3,12 @@ import ESPCore
 /// A basic Bluetooth Low Energy legacy advertiser.
 ///
 /// `BluetoothAdvertiser` owns a lease on the SDK's shared Bluetooth
-/// controller, advertises a local name (and optionally one service UUID in
-/// the scan response), and releases the lease in ``stop()`` or `deinit`.
-/// It can coexist with other `ESPBluetooth` objects that share the controller;
-/// only one object may advertise at a time.
+/// controller, advertises the legacy advertisement described by
+/// ``BluetoothAdvertisement`` (a structured name and optional scan-response
+/// service UUID, or raw beacon payloads in a chosen advertising mode), and
+/// releases the lease in ``stop()`` or `deinit`. It can coexist with other
+/// `ESPBluetooth` objects that share the controller; only one object may
+/// advertise at a time.
 ///
 /// ```swift
 /// let advertiser = try BluetoothAdvertiser(name: "Swift-ESP")
@@ -35,8 +37,9 @@ public final class BluetoothAdvertiser {
     /// controller and Bluedroid host if this is the first owner) and applies
     /// the device name.
     ///
-    /// - Parameter advertisement: Name and optional scan-response service
-    ///   UUID to advertise.
+    /// - Parameter advertisement: Local name, optional scan-response service
+    ///   UUID, advertising mode and optional raw legacy advertising/scan
+    ///   response payloads.
     /// - Throws: `EspError.invalidArg` when the advertisement name is empty or
     ///   too long, or more than one service UUID is requested; `EspError` if
     ///   the controller or Bluedroid fails to start or the name is rejected.

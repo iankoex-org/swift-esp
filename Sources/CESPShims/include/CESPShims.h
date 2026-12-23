@@ -15,8 +15,15 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/semphr.h"
+#include "freertos/queue.h"
+#include "esp_timer.h"
+#include "esp_heap_task_info.h"
+#include "esp_pm.h"
+#include "driver/uart.h"
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <sys/time.h>
 
 static inline void shim_esp_log_level_local(const esp_log_level_t level,
                                             const char *tag,
@@ -35,8 +42,14 @@ static inline void shim_esp_log_level_local(const esp_log_level_t level,
 // FreeRTOS configuration/delay macros and ESP_ERROR_CHECK are function-like
 // macros, which the ClangImporter cannot see. These shims give Swift the same
 // behaviour with ordinary function calls.
+// Converts milliseconds to ticks in 64-bit arithmetic. The pdMS_TO_TICKS
+// macro multiplies in TickType_t (32-bit on the non-SMP kernel) before
+// dividing, so timeouts whose millisecond value times configTICK_RATE_HZ
+// exceeds UINT32_MAX (about 42.9M ms at 100 Hz) wrap to a small wrong value.
+// Results that do not fit TickType_t clamp to UINT32_MAX (portMAX_DELAY).
 static inline uint32_t shim_ms_to_ticks(uint32_t milliseconds) {
-    return (uint32_t)pdMS_TO_TICKS(milliseconds);
+    uint64_t ticks = (uint64_t)milliseconds * (uint64_t)configTICK_RATE_HZ / 1000ULL;
+    return ticks > (uint64_t)UINT32_MAX ? UINT32_MAX : (uint32_t)ticks;
 }
 
 static inline uint32_t shim_ticks_to_ms(uint32_t ticks) {
@@ -44,7 +57,7 @@ static inline uint32_t shim_ticks_to_ms(uint32_t ticks) {
 }
 
 static inline void shim_delay_ms(uint32_t milliseconds) {
-    vTaskDelay(pdMS_TO_TICKS(milliseconds));
+    vTaskDelay((TickType_t)shim_ms_to_ticks(milliseconds));
 }
 
 static inline void shim_esp_error_check(esp_err_t err) {
@@ -110,5 +123,127 @@ static inline void shim_signal_send(SemaphoreHandle_t signal) {
 static inline BaseType_t shim_signal_wait(SemaphoreHandle_t signal, TickType_t ticks) {
     return xSemaphoreTake(signal, ticks);
 }
+
+
+// --- ESPCore additions: tasks, queues, timers and heap diagnostics ---
+
+static inline UBaseType_t shim_task_priority(TaskHandle_t task) {
+    return uxTaskPriorityGet(task);
+}
+
+static inline const char *shim_task_name(TaskHandle_t task) {
+    return pcTaskGetName(task);
+}
+
+static inline uint32_t shim_task_stack_high_water_mark(TaskHandle_t task) {
+    return (uint32_t)uxTaskGetStackHighWaterMark(task);
+}
+
+static inline TaskHandle_t shim_current_task_handle(void) {
+    return xTaskGetCurrentTaskHandle();
+}
+
+static inline uintptr_t shim_task_handle_id(TaskHandle_t task) {
+    return (uintptr_t)task;
+}
+
+static inline BaseType_t shim_task_no_affinity(void) {
+    return tskNO_AFFINITY;
+}
+
+// Deletes the calling FreeRTOS task. A task function must never return to the
+// scheduler; Swift task trampolines call this after signalling completion.
+// Does not return to the caller on a running task.
+static inline void shim_task_delete_current(void) {
+    vTaskDelete(NULL);
+}
+
+static inline QueueHandle_t shim_queue_create(uint32_t length, uint32_t item_size) {
+    return xQueueCreate(length, item_size);
+}
+
+// Timeout contract for the queue shims: timeout_ms == UINT32_MAX is the
+// wait-forever sentinel (mapped to portMAX_DELAY); every other value is a
+// finite millisecond timeout converted without 32-bit overflow (see
+// shim_ms_to_ticks above) and clamped to at most portMAX_DELAY ticks.
+static inline BaseType_t shim_queue_send(QueueHandle_t queue, const void *item,
+                                         uint32_t timeout_ms) {
+    TickType_t ticks = (timeout_ms == UINT32_MAX)
+                           ? portMAX_DELAY
+                           : (TickType_t)shim_ms_to_ticks(timeout_ms);
+    return xQueueSend(queue, item, ticks);
+}
+
+static inline BaseType_t shim_queue_receive(QueueHandle_t queue, void *item,
+                                            uint32_t timeout_ms) {
+    TickType_t ticks = (timeout_ms == UINT32_MAX)
+                           ? portMAX_DELAY
+                           : (TickType_t)shim_ms_to_ticks(timeout_ms);
+    return xQueueReceive(queue, item, ticks);
+}
+
+static inline void shim_queue_delete(QueueHandle_t queue) {
+    vQueueDelete(queue);
+}
+
+static inline int shim_esp_timer_dump(void) {
+    return (int)esp_timer_dump(stdout);
+}
+
+#if CONFIG_HEAP_TASK_TRACKING
+static inline void shim_heap_print_all_task_stat_overview(void) {
+    heap_caps_print_all_task_stat_overview(stdout);
+}
+
+static inline void shim_heap_print_single_task_stat_overview(TaskHandle_t task) {
+    heap_caps_print_single_task_stat_overview(stdout, task);
+}
+
+static inline void shim_heap_print_all_task_stat(void) {
+    heap_caps_print_all_task_stat(stdout);
+}
+
+static inline void shim_heap_print_single_task_stat(TaskHandle_t task) {
+    heap_caps_print_single_task_stat(stdout, task);
+}
+#else
+static inline void shim_heap_print_all_task_stat_overview(void) {}
+static inline void shim_heap_print_single_task_stat_overview(TaskHandle_t task) {
+    (void)task;
+}
+static inline void shim_heap_print_all_task_stat(void) {}
+static inline void shim_heap_print_single_task_stat(TaskHandle_t task) {
+    (void)task;
+}
+#endif
+
+// --- ESPCore additions: power management dump, wall clock, console flush ---
+
+// esp_pm_dump_locks takes a FILE* stream; Swift cannot name stdout portably
+// in Embedded Swift, so expose the stdout form used by the PM examples.
+static inline int shim_pm_dump_locks(void) {
+    return (int)esp_pm_dump_locks(stdout);
+}
+
+// Wall-clock microseconds from gettimeofday(). With
+// CONFIG_LIBC_TIME_SYSCALL_USE_RTC_HRT=y the RTC high-resolution timer keeps
+// counting across deep sleep, so differences measure sleep duration.
+static inline int64_t shim_wall_clock_microseconds(void) {
+    struct timeval now;
+    gettimeofday(&now, NULL);
+    return (int64_t)now.tv_sec * 1000000 + (int64_t)now.tv_usec;
+}
+
+// Waits until the UART transmit FIFO is empty so a log line is fully sent
+// before the chip enters a sleep mode that powers down the console UART.
+static inline esp_err_t shim_uart_wait_tx_idle(int uart_num) {
+    return uart_wait_tx_idle_polling((uart_port_t)uart_num);
+}
+
+// RTC-memory-retained cell: survives deep sleep (not power-on reset or
+// power loss). Implemented in shim.c with RTC_DATA_ATTR storage; Swift
+// values cannot be placed in RTC memory directly.
+void shim_rtc_retained_store(int64_t value);
+int64_t shim_rtc_retained_load(void);
 
 #endif /* CESP_SHIMS_H */

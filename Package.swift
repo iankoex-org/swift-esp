@@ -8,7 +8,7 @@
 // own the natural ESP* names for applications; the remaining raw re-export
 // modules are legacy/internal, and ESPIDF is the optional raw escape hatch.
 //
-// Build: swift build -c release --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.4 --build-system native
+// Build: swift build -c release --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.5 --build-system native
 // (see sdk/ and README.md for the Swift SDK bundle setup)
 
 import PackageDescription
@@ -34,6 +34,7 @@ let package = Package(
         .library(name: "ESPCore", targets: ["ESPCore"]),
         .library(name: "ESPStorage", targets: ["ESPStorage"]),
         .library(name: "ESPPeripherals", targets: ["ESPPeripherals"]),
+        .library(name: "ESPNetwork", targets: ["ESPNetwork"]),
     ],
     targets: [
         // MARK: Legacy raw re-export modules (internal; examples use high-level modules)
@@ -55,9 +56,14 @@ let package = Package(
 
         .target(name: "CESPIDF", path: "Sources/CESPIDF"),
         .target(name: "CESPShims", path: "Sources/CESPShims"),
+        .target(name: "CESPStorage", path: "Sources/CESPStorage"),
         .target(name: "CESPGPIO", path: "Sources/CESPGPIO"),
         .target(name: "CESPRMT", path: "Sources/CESPRMT"),
+        .target(name: "CESPGPTIMER", path: "Sources/CESPGPTIMER"),
+        .target(name: "CESPSDM", path: "Sources/CESPSDM"),
+        .target(name: "CESPTSENS", path: "Sources/CESPTSENS"),
         .target(name: "CESPI2C", path: "Sources/CESPI2C"),
+        .target(name: "CESPI2S", path: "Sources/CESPI2S"),
         .target(name: "CESPSPI", path: "Sources/CESPSPI"),
         .target(name: "CESPUART", path: "Sources/CESPUART"),
         .target(name: "CESPLEDC", path: "Sources/CESPLEDC"),
@@ -66,6 +72,7 @@ let package = Package(
         .target(name: "CESPSockets", path: "Sources/CESPSockets"),
         .target(name: "CESPHTTP", path: "Sources/CESPHTTP"),
         .target(name: "CESP802154", path: "Sources/CESP802154"),
+        .target(name: "CESPNetwork", path: "Sources/CESPNetwork"),
         .target(name: "CESPBluetooth", path: "Sources/CESPBluetooth"),
         .target(name: "CESPHID", path: "Sources/CESPHID"),
         .target(name: "CESPCxx", path: "Sources/CESPCxx"),
@@ -82,7 +89,7 @@ let package = Package(
 
         .target(
             name: "ESPPeripherals",
-            dependencies: ["CESPRMT", "ESPCore"],
+            dependencies: ["CESPRMT", "CESPLEDC", "CESPGPTIMER", "CESPSDM", "CESPTSENS", "CESPI2S", "CESPUART", "ESPCore"],
             path: "Sources/ESPPeripherals"
         ),
         .target(
@@ -96,8 +103,13 @@ let package = Package(
             path: "Sources/ESPBluetooth"
         ),
         .target(
+            name: "ESPNetwork",
+            dependencies: ["CESPNetwork", "ESPCore", "ESPWiFi"],
+            path: "Sources/ESPNetwork"
+        ),
+        .target(
             name: "ESPStorage",
-            dependencies: ["CESPIDF", "CESPShims", "ESPCore"],
+            dependencies: ["CESPIDF", "CESPShims", "CESPStorage", "ESPCore"],
             path: "Sources/ESPStorage"
         ),
     ],

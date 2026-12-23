@@ -24,7 +24,7 @@ jobs:
       IDF_TARGET: esp32c6
       ESP_TOOLS: /opt/esp/tools
       SWIFT_VERSION: "6.4.4"
-      SDK_ID: swift-6.4.4_esp32c6-idf6.1.1-0.1.4
+      SDK_ID: swift-6.4.4_esp32c6-idf6.1.1-0.1.5
       ARTIFACT_NAME: esp32c6-swift-6.4.4-idf6.1.1-ubuntu-24.04
     steps:
       - uses: useblacksmith/checkout@v1
@@ -39,7 +39,7 @@ jobs:
       IDF_TARGET: esp32c3
       ESP_TOOLS: /opt/esp/tools
       SWIFT_VERSION: "6.4.4"
-      SDK_ID: swift-6.4.4_esp32c3-idf6.1.1-0.1.4
+      SDK_ID: swift-6.4.4_esp32c3-idf6.1.1-0.1.5
       ARTIFACT_NAME: esp32c3-swift-6.4.4-idf6.1.1-ubuntu-24.04
     steps:
       - uses: useblacksmith/checkout@v1
@@ -58,7 +58,7 @@ jobs:
       IDF_TARGET: esp32c6
       ESP_TOOLS: /tmp/esp
       SWIFT_VERSION: "6.4.4"
-      SDK_ID: swift-6.4.4_esp32c6-idf6.1.1-0.1.4
+      SDK_ID: swift-6.4.4_esp32c6-idf6.1.1-0.1.5
       ARTIFACT_NAME: esp32c6-swift-6.4.4-idf6.1.1-ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

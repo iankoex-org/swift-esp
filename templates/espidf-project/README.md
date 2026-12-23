@@ -1,6 +1,6 @@
 # ESP-IDF + SwiftPM app template
 
-1. Install the prebuilt `swift-6.4.4_esp32c6-idf6.1.1-0.1.4` bundle from the swift-esp GitHub
+1. Install the prebuilt `swift-6.4.4_esp32c6-idf6.1.1-0.1.5` bundle from the swift-esp GitHub
    releases. Full app setup:
    <https://github.com/iankoex-org/swift-esp/blob/main/USAGE.md>.
 2. Build, flash and monitor:

@@ -25,6 +25,11 @@ final class BluetoothAdvertisingSession: @unchecked Sendable {
         self.serviceUUIDBytes = advertisement.serviceUUIDs.first?.wireBaseUUIDBytes ?? []
     }
 
+    /// Whether a scan response payload (structured or raw) will be configured.
+    private var hasScanResponse: Bool {
+        advertisement.rawScanResponseData != nil || !serviceUUIDBytes.isEmpty
+    }
+
     /// Validates the advertisement payload limits.
     ///
     /// - Throws: `EspError.invalidArg` when the name is empty or too long, or
@@ -39,6 +44,40 @@ final class BluetoothAdvertisingSession: @unchecked Sendable {
         }
         guard advertisement.serviceUUIDs.count <= 1 else {
             logger.error("BluetoothAdvertisement supports at most one service UUID")
+            throw EspError.invalidArg
+        }
+        if let rawAdvertisingData = advertisement.rawAdvertisingData {
+            guard rawAdvertisingData.count >= 1 && rawAdvertisingData.count <= 31 else {
+                logger.error(
+                    "Invalid raw advertising data length \(rawAdvertisingData.count) (expected 1...31)"
+                )
+                throw EspError.invalidArg
+            }
+            guard advertisement.serviceUUIDs.isEmpty && !advertisement.includesTransmitPower else {
+                logger.error(
+                    "Raw advertising data cannot be combined with structured service UUIDs or transmit power"
+                )
+                throw EspError.invalidArg
+            }
+        }
+        if let rawScanResponseData = advertisement.rawScanResponseData {
+            guard rawScanResponseData.count >= 1 && rawScanResponseData.count <= 31 else {
+                logger.error(
+                    "Invalid raw scan response length \(rawScanResponseData.count) (expected 1...31)"
+                )
+                throw EspError.invalidArg
+            }
+            guard advertisement.serviceUUIDs.isEmpty else {
+                logger.error(
+                    "Raw scan response data cannot be combined with structured service UUIDs"
+                )
+                throw EspError.invalidArg
+            }
+        }
+        guard advertisement.mode != .nonConnectable
+            || (advertisement.rawScanResponseData == nil && advertisement.serviceUUIDs.isEmpty)
+        else {
+            logger.error("A non-connectable, non-scannable advertisement cannot carry a scan response")
             throw EspError.invalidArg
         }
     }
@@ -232,12 +271,7 @@ final class BluetoothAdvertisingSession: @unchecked Sendable {
                 failAndUnregister(errorCode: Int32(truncatingIfNeeded: status.rawValue))
                 return
             }
-            if serviceUUIDBytes.isEmpty {
-                let result = startAdvertisingRequest()
-                if result != EspError.ok.code {
-                    failAndUnregister(errorCode: result)
-                }
-            } else {
+            if hasScanResponse {
                 let result = configureScanResponse()
                 if result != EspError.ok.code {
                     Logger(label: "ESPBluetooth").error(
@@ -245,6 +279,43 @@ final class BluetoothAdvertisingSession: @unchecked Sendable {
                     )
                     failAndUnregister(errorCode: result)
                 }
+            } else {
+                let result = startAdvertisingRequest()
+                if result != EspError.ok.code {
+                    failAndUnregister(errorCode: result)
+                }
+            }
+
+        case ESP_GAP_BLE_ADV_DATA_RAW_SET_COMPLETE_EVT:
+            let status = param?.pointee.adv_data_raw_cmpl.status ?? ESP_BT_STATUS_SUCCESS
+            if status != ESP_BT_STATUS_SUCCESS {
+                failAndUnregister(errorCode: Int32(truncatingIfNeeded: status.rawValue))
+                return
+            }
+            if hasScanResponse {
+                let result = configureScanResponse()
+                if result != EspError.ok.code {
+                    Logger(label: "ESPBluetooth").error(
+                        "Failed to configure scan response data (error \(result))"
+                    )
+                    failAndUnregister(errorCode: result)
+                }
+            } else {
+                let result = startAdvertisingRequest()
+                if result != EspError.ok.code {
+                    failAndUnregister(errorCode: result)
+                }
+            }
+
+        case ESP_GAP_BLE_SCAN_RSP_DATA_RAW_SET_COMPLETE_EVT:
+            let status = param?.pointee.scan_rsp_data_raw_cmpl.status ?? ESP_BT_STATUS_SUCCESS
+            if status != ESP_BT_STATUS_SUCCESS {
+                failAndUnregister(errorCode: Int32(truncatingIfNeeded: status.rawValue))
+                return
+            }
+            let result = startAdvertisingRequest()
+            if result != EspError.ok.code {
+                failAndUnregister(errorCode: result)
             }
 
         case ESP_GAP_BLE_SCAN_RSP_DATA_SET_COMPLETE_EVT:
@@ -293,6 +364,14 @@ final class BluetoothAdvertisingSession: @unchecked Sendable {
     // MARK: - Bluedroid helpers
 
     private func configurePrimaryAdvertising() -> esp_err_t {
+        if let rawAdvertisingData = advertisement.rawAdvertisingData {
+            return rawAdvertisingData.withUnsafeBufferPointer { buffer -> esp_err_t in
+                esp_ble_gap_config_adv_data_raw(
+                    UnsafeMutablePointer(mutating: buffer.baseAddress),
+                    UInt32(buffer.count)
+                )
+            }
+        }
         var advData = esp_ble_adv_data_t()
         advData.set_scan_rsp = false
         advData.include_name = true
@@ -302,6 +381,14 @@ final class BluetoothAdvertisingSession: @unchecked Sendable {
     }
 
     private func configureScanResponse() -> esp_err_t {
+        if let rawScanResponseData = advertisement.rawScanResponseData {
+            return rawScanResponseData.withUnsafeBufferPointer { buffer -> esp_err_t in
+                esp_ble_gap_config_scan_rsp_data_raw(
+                    UnsafeMutablePointer(mutating: buffer.baseAddress),
+                    UInt32(buffer.count)
+                )
+            }
+        }
         var scanResponse = esp_ble_adv_data_t()
         scanResponse.set_scan_rsp = true
         scanResponse.include_name = false
@@ -327,7 +414,14 @@ final class BluetoothAdvertisingSession: @unchecked Sendable {
         var params = esp_ble_adv_params_t()
         params.adv_int_min = 0x20
         params.adv_int_max = 0x40
-        params.adv_type = ADV_TYPE_IND
+        switch advertisement.mode {
+        case .connectable:
+            params.adv_type = ADV_TYPE_IND
+        case .scannable:
+            params.adv_type = ADV_TYPE_SCAN_IND
+        case .nonConnectable:
+            params.adv_type = ADV_TYPE_NONCONN_IND
+        }
         params.own_addr_type = BLE_ADDR_TYPE_PUBLIC
         params.channel_map = ADV_CHNL_ALL
         params.adv_filter_policy = ADV_FILTER_ALLOW_SCAN_ANY_CON_ANY

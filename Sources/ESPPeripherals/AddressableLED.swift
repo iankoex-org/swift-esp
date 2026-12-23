@@ -25,6 +25,11 @@ import CESPRMT
 /// `AddressableLED` is not thread-safe: call `setColor(_:)`, `turnOff()` and
 /// `stop()` from one task, or serialize access externally. Call `stop()` to
 /// release the RMT channel and encoder; `deinit` calls `stop()` when needed.
+///
+/// Signature note: throwing methods use plain `throws` rather than
+/// `throws(EspError)` because they also throw the domain error
+/// `PeripheralError.stopped`/`invalidPin`; driver failures are `EspError`
+/// values as documented per method.
 public final class AddressableLED {
     private let logger = Logger(label: "ESPPeripherals")
     private var channel: rmt_channel_handle_t?
@@ -116,9 +121,13 @@ public final class AddressableLED {
     /// - Parameter color: The RGB color to display. Use `RGBColor.off` or
     ///   `turnOff()` to turn the LED off.
     /// - Throws: `PeripheralError.stopped` if `stop()` has been called;
-    ///   `EspError` if the RMT transfer fails or times out.
+    ///   `EspError` if the RMT transfer fails or times out. On timeout the
+    ///   RMT channel is disabled to abort the transfer (so the frame buffer
+    ///   never outlives this call with a transfer still streaming from it);
+    ///   the LED is then stopped and ``stop()`` should be called to release
+    ///   the handles.
     public func setColor(_ color: RGBColor) throws {
-        guard let channel, let encoder else {
+        guard let channel, let encoder, channelDisabled == false else {
             logger.error("Addressable LED has been stopped")
             throw PeripheralError.stopped
         }
@@ -140,10 +149,25 @@ public final class AddressableLED {
                 throw EspError(code: result)
             }
 
-            let waitResult = rmt_tx_wait_all_done(channel, 1000)
+            var waitResult = rmt_tx_wait_all_done(channel, 1000)
             if waitResult != EspError.ok.code {
-                logger.error("Addressable LED transmission timed out (error \(waitResult))")
-                throw EspError(code: waitResult)
+                // A timed-out transfer may still be streaming the frame from
+                // `grb` in the background. Never let the buffer lifetime end
+                // while a transfer is in flight: disable the channel to abort
+                // it (the object is then stopped), or — if disabling fails —
+                // wait for completion before leaving this closure.
+                let disableResult = rmt_disable(channel)
+                if disableResult == EspError.ok.code {
+                    channelDisabled = true
+                    logger.error("Addressable LED transmission timed out (error \(waitResult)); RMT channel disabled")
+                    throw EspError(code: waitResult)
+                }
+                logger.warning("RMT channel disable failed (error \(disableResult)); waiting for LED transfer to finish")
+                waitResult = rmt_tx_wait_all_done(channel, -1)
+                guard waitResult == EspError.ok.code else {
+                    logger.error("Addressable LED transmission timed out (error \(waitResult))")
+                    throw EspError(code: waitResult)
+                }
             }
 
             // Latch time: WS2812 needs the data line low for more than 50 us.

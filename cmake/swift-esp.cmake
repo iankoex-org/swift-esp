@@ -159,7 +159,22 @@ function(swift_esp_configure target)
   )
 
   add_dependencies(${target} swift-build)
-  target_link_libraries(${target} "${swift_archive}")
+
+  # ESP-IDF Build System v2 components link with the keyword signature of
+  # target_link_libraries, while Build System v1 components use the plain
+  # signature. Pick the matching form for the current build system.
+  idf_build_get_property(_swift_build_v2 IDF_BUILD_V2)
+  if(_swift_build_v2)
+    get_target_property(_swift_target_type ${target} TYPE)
+    if(_swift_target_type STREQUAL "INTERFACE_LIBRARY")
+      set(_swift_link_scope INTERFACE)
+    else()
+      set(_swift_link_scope PRIVATE)
+    endif()
+    target_link_libraries(${target} ${_swift_link_scope} "${swift_archive}")
+  else()
+    target_link_libraries(${target} "${swift_archive}")
+  endif()
 
   # Embedded Swift keeps Unicode property tables in an opt-in archive that the
   # Swift driver links automatically; ESP-IDF links libApp.a outside the driver.
@@ -168,7 +183,11 @@ function(swift_esp_configure target)
       "${sdk_bundle_dir}/*/swift-resources/embedded/*/libswiftUnicodeDataTables.a")
     if(SWIFT_UNICODE_DATA_TABLES)
       list(GET SWIFT_UNICODE_DATA_TABLES 0 SWIFT_UNICODE_DATA_TABLES)
-      target_link_libraries(${target} "${SWIFT_UNICODE_DATA_TABLES}")
+      if(_swift_build_v2)
+        target_link_libraries(${target} ${_swift_link_scope} "${SWIFT_UNICODE_DATA_TABLES}")
+      else()
+        target_link_libraries(${target} "${SWIFT_UNICODE_DATA_TABLES}")
+      endif()
     endif()
   endif()
 endfunction()

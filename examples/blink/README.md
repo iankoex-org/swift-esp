@@ -33,7 +33,7 @@ I (...) blue
 I (...) off
 ```
 
-`idf.py` runs `swift build --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.4`, strips the
+`idf.py` runs `swift build --swift-sdk swift-6.4.4_esp32c6-idf6.1.1-0.1.5`, strips the
 `.swift_modhash` section, and links `libBlink.a` into the ESP-IDF app.
 
 The CMake integration derives the same SDK ID from the selected Swift toolchain

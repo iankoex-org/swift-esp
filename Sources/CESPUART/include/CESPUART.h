@@ -5,5 +5,6 @@
 #define CESP_UART_H
 
 #include "driver/uart.h"
+#include "CESPUARTShims.h"
 
 #endif /* CESP_UART_H */

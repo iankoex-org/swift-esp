@@ -51,6 +51,7 @@ final class BluetoothRuntimeState: @unchecked Sendable {
     var nextApplicationID: UInt16 = 1
     var servers: [GATTServerRegistration] = []
     var advertisingSessionPointer: UnsafeMutableRawPointer?
+    var extendedAdvertisingSessionPointer: UnsafeMutableRawPointer?
 }
 
 /// Process-wide owner of the ESP-IDF Bluetooth controller and Bluedroid host.
@@ -145,6 +146,7 @@ enum BluetoothController {
         state.isTearingDown = false
         state.servers.removeAll()
         state.advertisingSessionPointer = nil
+        state.extendedAdvertisingSessionPointer = nil
         state.registryMutex.unlock()
 
         do {
@@ -225,6 +227,7 @@ enum BluetoothController {
         state.isTearingDown = true
         state.servers.removeAll()
         state.advertisingSessionPointer = nil
+        state.extendedAdvertisingSessionPointer = nil
         state.registryMutex.unlock()
         defer {
             state.registryMutex.lock()
@@ -362,6 +365,28 @@ enum BluetoothController {
         }
     }
 
+    static func registerExtendedAdvertisingSession(
+        pointer: UnsafeMutableRawPointer
+    ) throws(EspError) {
+        state.registryMutex.lock()
+        defer { state.registryMutex.unlock() }
+        guard !state.isTearingDown, state.extendedAdvertisingSessionPointer == nil else {
+            Logger(label: "ESPBluetooth").error(
+                "Another extended advertisement is already active"
+            )
+            throw EspError.invalidState
+        }
+        state.extendedAdvertisingSessionPointer = pointer
+    }
+
+    static func unregisterExtendedAdvertisingSession(pointer: UnsafeMutableRawPointer) {
+        state.registryMutex.lock()
+        defer { state.registryMutex.unlock() }
+        if state.extendedAdvertisingSessionPointer == pointer {
+            state.extendedAdvertisingSessionPointer = nil
+        }
+    }
+
     // MARK: - Bluedroid callback dispatch
 
     /// Routes a GATTS event to the registered peripheral that owns the
@@ -405,10 +430,12 @@ enum BluetoothController {
         target?.handleGATTSEvent(event: event, gattsIf: gattsIf, param: param)
     }
 
-    /// Routes a GAP event to the active advertising session, if any.
+    /// Routes a GAP event to the active advertising sessions, if any.
     ///
     /// As with `dispatchGATTS`, `registryMutex` is released before the session
-    /// handler runs.
+    /// handlers run. Both the legacy and extended advertising sessions (at
+    /// most one of each can be registered) receive the event; each ignores
+    /// events it does not handle.
     static func dispatchGAP(
         event: esp_gap_ble_cb_event_t,
         param: UnsafeMutablePointer<esp_ble_gap_cb_param_t>?
@@ -424,9 +451,16 @@ enum BluetoothController {
                 .fromOpaque(pointer)
                 .takeUnretainedValue()
         }
+        var extendedSession: BluetoothExtendedAdvertisingSession? = nil
+        if let pointer = state.extendedAdvertisingSessionPointer {
+            extendedSession = Unmanaged<BluetoothExtendedAdvertisingSession>
+                .fromOpaque(pointer)
+                .takeUnretainedValue()
+        }
         state.registryMutex.unlock()
 
         session?.handleGAPEvent(event: event, param: param)
+        extendedSession?.handleGAPEvent(event: event, param: param)
     }
 }
 

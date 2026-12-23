@@ -17,6 +17,13 @@
 #include "nvs_flash.h"
 #include "nvs.h"
 #include "esp_partition.h"
+#include "esp_mac.h"
+#include "esp_event.h"
+#include "esp_task_wdt.h"
+#include "esp_sleep.h"
+#include "esp_pm.h"
+#include "esp_heap_task_info.h"
+#include "esp_random.h"
 
 // Core runtime and FreeRTOS.
 #include "esp_err.h"
