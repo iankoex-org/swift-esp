@@ -19,6 +19,7 @@
 #include "esp_timer.h"
 #include "esp_heap_task_info.h"
 #include "esp_pm.h"
+#include "esp_sleep.h"
 #include "driver/uart.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -245,5 +246,22 @@ static inline esp_err_t shim_uart_wait_tx_idle(int uart_num) {
 // values cannot be placed in RTC memory directly.
 void shim_rtc_retained_store(int64_t value);
 int64_t shim_rtc_retained_load(void);
+
+// EXT1 wake-up support varies by SoC: targets with
+// SOC_PM_SUPPORT_EXT1_WAKEUP_MODE_PER_PIN use the per-pin API, older EXT1
+// targets use the single-mask API, and targets without EXT1 (for example
+// ESP32-C3) reject the request with ESP_ERR_NOT_SUPPORTED.
+static inline esp_err_t shim_enable_ext1_wakeup_any_high(uint64_t io_mask) {
+#if defined(SOC_PM_SUPPORT_EXT1_WAKEUP) && SOC_PM_SUPPORT_EXT1_WAKEUP
+#if defined(SOC_PM_SUPPORT_EXT1_WAKEUP_MODE_PER_PIN) && SOC_PM_SUPPORT_EXT1_WAKEUP_MODE_PER_PIN
+    return esp_sleep_enable_ext1_wakeup_io(io_mask, ESP_EXT1_WAKEUP_ANY_HIGH);
+#else
+    return esp_sleep_enable_ext1_wakeup(io_mask, ESP_EXT1_WAKEUP_ANY_HIGH);
+#endif
+#else
+    (void)io_mask;
+    return ESP_ERR_NOT_SUPPORTED;
+#endif
+}
 
 #endif /* CESP_SHIMS_H */

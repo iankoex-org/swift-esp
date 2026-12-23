@@ -202,10 +202,7 @@ public final class TemperatureSensor {
         guard !stopped, let handle else {
             throw EspError.invalidState
         }
-        var config = temperature_sensor_abs_threshold_config_t()
-        config.high_threshold = highCelsius
-        config.low_threshold = lowCelsius
-        let result = temperature_sensor_set_absolute_threshold(handle, &config)
+        let result = shim_tsens_set_absolute_threshold(handle, highCelsius, lowCelsius)
         guard result == EspError.ok.code else {
             throw EspError(code: result)
         }
@@ -235,10 +232,7 @@ public final class TemperatureSensor {
         guard !stopped, let handle else {
             throw EspError.invalidState
         }
-        var config = temperature_sensor_delta_threshold_config_t()
-        config.increase_delta = increaseCelsius
-        config.decrease_delta = decreaseCelsius
-        let result = temperature_sensor_set_delta_threshold(handle, &config)
+        let result = shim_tsens_set_delta_threshold(handle, increaseCelsius, decreaseCelsius)
         guard result == EspError.ok.code else {
             throw EspError(code: result)
         }
@@ -266,11 +260,9 @@ public final class TemperatureSensor {
         if callbacksRegistered {
             return
         }
-        var callbacks = temperature_sensor_event_callbacks_t()
-        callbacks.on_threshold = temperatureThresholdHandler
-        let result = temperature_sensor_register_callbacks(
+        let result = shim_tsens_register_callbacks(
             handle,
-            &callbacks,
+            temperatureThresholdHandler,
             Unmanaged.passUnretained(thresholdState).toOpaque()
         )
         guard result == EspError.ok.code else {
@@ -312,8 +304,7 @@ public final class TemperatureSensor {
             }
         }
         if hadCallbacks {
-            var callbacks = temperature_sensor_event_callbacks_t()
-            _ = temperature_sensor_register_callbacks(sensorHandle, &callbacks, nil)
+            _ = shim_tsens_register_callbacks(sensorHandle, nil, nil)
         }
         let uninstallResult = temperature_sensor_uninstall(sensorHandle)
         if uninstallResult == EspError.ok.code {
@@ -341,7 +332,7 @@ public final class TemperatureSensor {
 /// handler without allocating or locking.
 func temperatureThresholdHandler(
     _ sensor: temperature_sensor_handle_t?,
-    _ eventData: UnsafePointer<temperature_sensor_threshold_event_data_t>?,
+    _ eventData: UnsafePointer<shim_tsens_event_t>?,
     _ userContext: UnsafeMutableRawPointer?
 ) -> Bool {
     guard let userContext, let eventData else { return false }
@@ -350,9 +341,7 @@ func temperatureThresholdHandler(
     // condition, including above high threshold) the high case. An unknown
     // future condition is therefore reported as ``aboveHighThreshold``.
     let condition: TemperatureThresholdCondition =
-        eventData.pointee.intr_condition == TEMPERATURE_VAL_LOWER_THAN_LOW_THRESHOLD
-        ? .belowLowThreshold
-        : .aboveHighThreshold
+        shim_tsens_event_below_low(eventData) ? .belowLowThreshold : .aboveHighThreshold
     let event = TemperatureThresholdEvent(
         celsiusValue: Int(eventData.pointee.celsius_value),
         condition: condition

@@ -154,7 +154,9 @@ extension ESP {
     /// - Parameter pins: Non-empty list of GPIO numbers valid for EXT1 on
     ///   the target (0...7 on ESP32-C6).
     /// - Throws: `EspError.invalidArg` for an empty list or out-of-range
-    ///   pin, or the ESP-IDF error when wake-up cannot be configured.
+    ///   pin, `EspError.notSupported` on targets without EXT1 wake-up (for
+    ///   example ESP32-C3), or the ESP-IDF error when wake-up cannot be
+    ///   configured.
     public static func enableExternalWakeup(pins: [Int]) throws(EspError) {
         // EXT1 wake-up on ESP32-C6 is limited to RTC GPIOs 0...7.
         guard !pins.isEmpty, pins.allSatisfy({ (0...7).contains($0) }) else {
@@ -164,7 +166,7 @@ extension ESP {
         for pin in pins {
             mask |= UInt64(1) << UInt64(pin)
         }
-        var result = esp_sleep_enable_ext1_wakeup_io(mask, ESP_EXT1_WAKEUP_ANY_HIGH)
+        var result = shim_enable_ext1_wakeup_any_high(mask)
         guard result == EspError.ok.code else { throw EspError(code: result) }
         for pin in pins {
             result = gpio_pulldown_en(gpio_num_t(Int32(pin)))
